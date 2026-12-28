@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
+
+Route::get('/{ruta?}', function () {
     return view('app');
-});
+})->where('ruta', '.*');
