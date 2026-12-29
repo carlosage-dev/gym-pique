@@ -1,16 +1,30 @@
 <script setup>
-import { useRouter } from 'vue-router';
-import { logout, sesion } from '../sesion';
-
-const router = useRouter();
-
-async function salir() {
-    await logout();
-    router.push('/login');
-}
+import { iniciales, sesion } from '../sesion';
 </script>
 
 <template>
+    <header>
+        <span class="marca">Pique</span>
+        <RouterLink to="/perfil" class="avatar" aria-label="Perfil y ajustes">{{ iniciales }}</RouterLink>
+    </header>
+
     <h1>Hola, {{ sesion.usuario?.name }}</h1>
-    <button @click="salir">Cerrar sesión</button>
 </template>
+
+<style scoped>
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.marca {
+    font-family: var(--fuente-titulos);
+    font-size: 32px;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--acento);
+}
+</style>

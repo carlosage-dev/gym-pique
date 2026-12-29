@@ -1,3 +1,24 @@
+<script setup>
+import { watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { aplicarAcento, sesion } from './sesion';
+
+const router = useRouter();
+
+// Cada vez que cambia el color del usuario (al entrar, guardar o salir), se aplica
+watch(() => sesion.usuario?.color_acento, aplicarAcento, { immediate: true });
+
+// Si deja de haber usuario (cierra sesión o caduca), se va al login
+watch(
+    () => sesion.usuario,
+    (usuario) => {
+        if (!usuario) {
+            router.push('/login');
+        }
+    },
+);
+</script>
+
 <template>
     <main>
         <RouterView />
@@ -40,6 +61,6 @@ nav a {
 }
 
 nav a.router-link-exact-active {
-    color: #e4ff1a;
+    color: var(--acento);
 }
 </style>

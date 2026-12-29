@@ -8,6 +8,11 @@ export async function api(metodo, ruta, datos) {
         body: JSON.stringify(datos),
     });
 
+    // 401 = Laravel no reconoce la sesión. Avisamos al resto de la app (lo escucha sesion.js)
+    if (respuesta.status === 401) {
+        window.dispatchEvent(new Event('sesion-caducada'));
+    }
+
     const cuerpo = respuesta.status === 204 ? null : await respuesta.json();
 
     if (!respuesta.ok) {

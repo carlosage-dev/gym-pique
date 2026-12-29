@@ -6,6 +6,7 @@ import Kcal from './pantallas/Kcal.vue';
 import Pique from './pantallas/Pique.vue';
 import Login from './pantallas/Login.vue';
 import Registro from './pantallas/Registro.vue';
+import Perfil from './pantallas/Perfil.vue';
 import { comprobarSesion, sesion } from './sesion';
 
 const router = createRouter({
@@ -18,6 +19,7 @@ const router = createRouter({
         { path: '/rutina', component: Rutina },
         { path: '/kcal', component: Kcal },
         { path: '/pique', component: Pique },
+        { path: '/perfil', component: Perfil },
     ],
 });
 
