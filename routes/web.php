@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PerfilController;
 
 Route::prefix('api')->group(function () {
     Route::post('/registro', [AuthController::class, 'registro']);
@@ -10,6 +11,7 @@ Route::prefix('api')->group(function () {
     Route::middleware('auth')->group(function () {
         Route::get('/yo', [AuthController::class, 'yo']);
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::put('/perfil', [PerfilController::class, 'actualizar']);
     });
 });
 

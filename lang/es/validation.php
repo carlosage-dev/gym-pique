@@ -13,6 +13,16 @@ return [
         'string' => 'Usa como máximo :max caracteres.',
     ],
 
+    'numeric' => 'Escribe un número.',
+    'integer' => 'Escribe un número sin decimales.',
+    'between' => [
+        'numeric' => 'Tiene que estar entre :min y :max.',
+    ],
+    'date_format' => 'La fecha no es válida.',
+    'after' => 'La fecha no es válida.',
+    'before' => 'La fecha tiene que ser anterior a hoy.',
+    'in' => 'Esa opción no es válida.',
+
     'attributes' => [
         'name' => 'el nombre',
         'email' => 'el email',
