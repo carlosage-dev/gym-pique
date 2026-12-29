@@ -52,5 +52,8 @@ async function enviar() {
 
             <button :disabled="enviando">Entrar</button>
         </form>
+        <p class="cambio">
+            ¿No tienes cuenta? <RouterLink to="/registro">Regístrate</RouterLink>
+        </p>
     </section>
 </template>

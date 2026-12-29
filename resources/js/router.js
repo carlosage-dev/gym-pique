@@ -5,17 +5,32 @@ import Rutina from './pantallas/Rutina.vue';
 import Kcal from './pantallas/Kcal.vue';
 import Pique from './pantallas/Pique.vue';
 import Login from './pantallas/Login.vue';
+import Registro from './pantallas/Registro.vue';
+import { comprobarSesion, sesion } from './sesion';
 
 const router = createRouter({
     history: createWebHistory(),
     routes: [
         { path: '/login', component: Login, meta: { publica: true } },
+        { path: '/registro', component: Registro, meta: { publica: true } },
         { path: '/', component: Hoy },
         { path: '/ejercicios', component: Ejercicios },
         { path: '/rutina', component: Rutina },
         { path: '/kcal', component: Kcal },
         { path: '/pique', component: Pique },
     ],
+});
+
+router.beforeEach(async (destino) => {
+    await comprobarSesion();
+
+    if (!destino.meta.publica && !sesion.usuario) {
+        return '/login';
+    }
+
+    if (destino.meta.publica && sesion.usuario) {
+        return '/';
+    }
 });
 
 export default router;

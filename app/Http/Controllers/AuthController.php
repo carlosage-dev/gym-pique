@@ -19,7 +19,7 @@ class AuthController extends Controller
 
         $user = User::create($datos);
 
-        Auth::login($user);
+        Auth::login($user, true);
 
         return response()->json($user->refresh(), 201);
     }

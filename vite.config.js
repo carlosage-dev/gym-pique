@@ -25,7 +25,7 @@ export default defineConfig({
         },
         watch: {
             usePolling: true,
-            ignored: ['**/storage/framework/views/**'],
+            ignored: ['**/vendor/**', '**/storage/**'],
         },
     },
 });

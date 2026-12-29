@@ -86,3 +86,19 @@
     font-size: 13px;
     color: #ff6b6b;
 }
+
+.acceso .cambio {
+    margin-top: 20px;
+    font-size: 14px;
+    text-align: center;
+    color: #a3a3a8;
+}
+
+.acceso .cambio a {
+    font-weight: 700;
+    color: var(--acento);
+}
+
+body {
+    background: #0b0b0c;
+}
