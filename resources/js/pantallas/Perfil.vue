@@ -90,7 +90,7 @@ async function salir() {
 </script>
 
 <template>
-    <div class="perfil">
+    <div class="pantalla">
         <header>
             <RouterLink to="/" class="volver" aria-label="Volver a Hoy">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -110,7 +110,7 @@ async function salir() {
 
         <form @submit.prevent="guardar">
             <section class="tarjeta">
-                <h2>Mis datos</h2>
+                <h2 class="rotulo">Mis datos</h2>
 
                 <label>
                     Nombre
@@ -142,7 +142,7 @@ async function salir() {
 
             <section class="tarjeta">
                 <div class="cabecera">
-                    <h2>Color de la app</h2>
+                    <h2 class="rotulo">Color de la app</h2>
                     <span class="ayuda">{{ nombreColor }}</span>
                 </div>
 
@@ -187,41 +187,16 @@ async function salir() {
 </template>
 
 <style scoped>
-.perfil,
 form {
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
 
-.perfil {
-    max-width: 480px;
-    margin: 0 auto;
-}
-
 header {
     display: flex;
     align-items: center;
     gap: 12px;
-}
-
-.volver {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: #1c1c1f;
-}
-
-.tarjeta {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px;
-    border-radius: 18px;
-    background: #161618;
 }
 
 .persona {
@@ -249,19 +224,6 @@ header {
     font-weight: 700;
     line-height: 1.2;
     text-transform: uppercase;
-}
-
-h2 {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--acento);
-}
-
-.ayuda {
-    font-size: 12px;
-    color: #a3a3a8;
 }
 
 .fila {

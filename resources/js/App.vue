@@ -1,9 +1,24 @@
 <script setup>
 import { watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { aplicarAcento, sesion } from './sesion';
 
 const router = useRouter();
+
+const PESTANAS = [
+    { ruta: '/', nombre: 'Hoy', icono: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z' },
+    { ruta: '/ejercicios', nombre: 'Ejercicios', icono: 'M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12' },
+    { ruta: '/rutina', nombre: 'Rutina', icono: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4' },
+    { ruta: '/kcal', nombre: 'Kcal', icono: 'M6 2v7a2 2 0 0 0 4 0V2M8 11v11M17 22V2c-2.5 1.5-3 5-3 8h3' },
+    { ruta: '/pique', nombre: 'Pique', icono: 'M12 2l9 5v10l-9 5-9-5V7z' },
+];
+
+const rutaActual = useRoute();
+
+// La ficha /ejercicios/7 también marca la pestaña Ejercicios
+function estaActiva(ruta) {
+    return rutaActual.path === ruta || rutaActual.path.startsWith(ruta + '/');
+}
 
 // Cada vez que cambia el color del usuario (al entrar, guardar o salir), se aplica
 watch(() => sesion.usuario?.color_acento, aplicarAcento, { immediate: true });
@@ -24,19 +39,25 @@ watch(
         <RouterView />
     </main>
 
-    <nav v-if="!$route.meta.publica">
-        <RouterLink to="/">Hoy</RouterLink>
-        <RouterLink to="/ejercicios">Ejercicios</RouterLink>
-        <RouterLink to="/rutina">Rutina</RouterLink>
-        <RouterLink to="/kcal">Kcal</RouterLink>
-        <RouterLink to="/pique">Pique</RouterLink>
+    <nav v-if="!$route.meta.publica" aria-label="Secciones">
+        <RouterLink
+            v-for="pestana in PESTANAS"
+            :key="pestana.ruta"
+            :to="pestana.ruta"
+            :class="{ activa: estaActiva(pestana.ruta) }"
+        >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                <path :d="pestana.icono" />
+            </svg>
+            {{ pestana.nombre }}
+        </RouterLink>
     </nav>
 </template>
 
 <style scoped>
 main {
     min-height: 100vh;
-    padding: 24px 16px 88px;
+    padding: 24px 16px 100px;
     background: #0b0b0c;
     color: #f5f5f2;
 }
@@ -47,20 +68,24 @@ nav {
     left: 0;
     right: 0;
     display: flex;
-    height: 64px;
-    background: #161618;
+    height: 76px;
+    border-top: 1px solid #26262b;
+    background: #111113;
 }
 
 nav a {
     flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    font-size: 13px;
+    gap: 4px;
+    padding-top: 10px;
+    font-size: 11px;
+    font-weight: 600;
     color: #a3a3a8;
 }
 
-nav a.router-link-exact-active {
+nav a.activa {
     color: var(--acento);
 }
 </style>

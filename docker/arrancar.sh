@@ -12,8 +12,9 @@ fi
 # Render da la dirección pública en RENDER_EXTERNAL_URL
 export APP_URL="${APP_URL:-${RENDER_EXTERNAL_URL:-http://localhost:$PORT}}"
 
-# Crea en la base de datos las tablas que falten (nunca borra datos)
-php artisan migrate --force
+# Crea las tablas que falten y pone al día el catálogo de ejercicios
+# (no toca las cuentas ni los datos de los usuarios)
+php artisan migrate --force --seed
 
 # Guarda ya preparadas la configuración, las rutas y las vistas
 php artisan optimize

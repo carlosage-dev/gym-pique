@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CatalogoController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
 
@@ -14,6 +15,7 @@ Route::prefix('api')->group(function () {
         Route::get('/yo', [AuthController::class, 'yo']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::put('/perfil', [PerfilController::class, 'actualizar']);
+        Route::get('/catalogo', [CatalogoController::class, 'index']);
     });
 });
 
