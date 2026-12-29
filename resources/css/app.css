@@ -7,3 +7,82 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+:root {
+    --acento: #e4ff1a;
+}
+
+.acceso {
+    max-width: 360px;
+    margin: 0 auto;
+    padding-top: 15vh;
+}
+
+.acceso h1 {
+    margin-bottom: 24px;
+    font-size: 48px;
+    font-style: italic;
+    font-weight: 800;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--acento);
+}
+
+.acceso form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 16px;
+    border-radius: 18px;
+    background: #161618;
+}
+
+.acceso label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #a3a3a8;
+}
+
+.acceso input:not([type='checkbox']) {
+    height: 46px;
+    padding: 0 12px;
+    border: 1px solid #2e2e33;
+    border-radius: 10px;
+    background: #0b0b0c;
+    font-size: 16px;
+    color: #f5f5f2;
+}
+
+.acceso .casilla {
+    flex-direction: row;
+    align-items: center;
+}
+
+.acceso .casilla input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--acento);
+}
+
+.acceso button {
+    height: 46px;
+    border-radius: 14px;
+    background: var(--acento);
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #0b0b0c;
+    cursor: pointer;
+}
+
+.acceso button:disabled {
+    opacity: 0.5;
+}
+
+.acceso .error {
+    font-size: 13px;
+    color: #ff6b6b;
+}

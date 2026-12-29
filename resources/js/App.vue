@@ -3,7 +3,7 @@
         <RouterView />
     </main>
 
-    <nav>
+    <nav v-if="!$route.meta.publica">
         <RouterLink to="/">Hoy</RouterLink>
         <RouterLink to="/ejercicios">Ejercicios</RouterLink>
         <RouterLink to="/rutina">Rutina</RouterLink>
