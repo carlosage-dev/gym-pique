@@ -1,0 +1,17 @@
+# Render lee este archivo (Blueprint) y crea el servicio con esta configuración
+services:
+  - type: web
+    name: pique
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile.produccion
+    healthCheckPath: /up
+    autoDeployTrigger: commit
+    envVars:
+      # sync: false = Render te pide el valor al crear el servicio y no queda en el repo
+      - key: APP_KEY
+        sync: false
+      - key: DB_URL
+        sync: false

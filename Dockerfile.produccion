@@ -1,0 +1,68 @@
+# ==========================================================
+#  Imagen de producción (la que usa Render).
+#  En local se sigue usando el Dockerfile normal con compose.
+# ==========================================================
+
+# ---------- Etapa 1: compilar Vue ----------
+FROM node:24 AS vue
+
+WORKDIR /app
+
+# Primero solo la lista de paquetes: si no cambia, Docker reutiliza este paso
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+
+COPY vite.config.js ./
+COPY resources ./resources
+RUN npm run build
+
+# ---------- Etapa 2: Laravel con Apache ----------
+FROM php:8.4-apache
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-install pdo_pgsql opcache
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
+
+# Configuración de PHP y de Apache para producción
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/php-produccion.ini /usr/local/etc/php/conf.d/pique.ini
+COPY docker/apache-produccion.conf /etc/apache2/sites-available/000-default.conf
+RUN a2enmod rewrite headers \
+    && echo 'Listen ${PORT}' > /etc/apache2/ports.conf
+
+WORKDIR /var/www/html
+
+# Paquetes de PHP sin los de desarrollo
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader
+
+# El código, y encima lo que ha compilado la etapa 1
+COPY . .
+COPY --from=vue /app/public/build ./public/build
+RUN composer dump-autoload --no-dev --optimize
+
+COPY docker/arrancar.sh /usr/local/bin/arrancar.sh
+RUN chmod +x /usr/local/bin/arrancar.sh
+
+# Valores fijos de producción. Los secretos (APP_KEY y DB_URL) NO van aquí:
+# se ponen en el panel de Render.
+ENV PORT=10000 \
+    APP_NAME=Pique \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    APP_LOCALE=es \
+    LOG_CHANNEL=stderr \
+    LOG_LEVEL=info \
+    DB_CONNECTION=pgsql \
+    SESSION_DRIVER=database \
+    SESSION_SECURE_COOKIE=true \
+    CACHE_STORE=database \
+    QUEUE_CONNECTION=sync
+
+EXPOSE 10000
+CMD ["arrancar.sh"]

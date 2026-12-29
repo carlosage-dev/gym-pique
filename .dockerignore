@@ -1,4 +1,15 @@
 .git
 .env
+.env.*
 vendor
 node_modules
+
+# Restos de tu ordenador que no deben entrar en la imagen
+public/build
+public/hot
+public/fonts-manifest.dev.json
+bootstrap/cache/*.php
+storage/logs/*.log
+storage/framework/sessions/*
+storage/framework/views/*.php
+storage/framework/cache/data/*

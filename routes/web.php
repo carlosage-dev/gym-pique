@@ -5,8 +5,10 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
 
 Route::prefix('api')->group(function () {
-    Route::post('/registro', [AuthController::class, 'registro']);
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::middleware('throttle:acceso')->group(function () {
+        Route::post('/registro', [AuthController::class, 'registro']);
+        Route::post('/login', [AuthController::class, 'login']);
+    });
 
     Route::middleware('auth')->group(function () {
         Route::get('/yo', [AuthController::class, 'yo']);
