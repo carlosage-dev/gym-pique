@@ -118,7 +118,7 @@ function formato(valor) {
                             </li>
                         </ul>
                         <p class="ayuda">
-                            Tu mejor ejercicio de cada zona en los últimos 3 meses. El 100 % es el nivel avanzado de un hombre de tu peso.
+                            Tu mejor ejercicio de cada zona en los últimos 3 meses. El 100 % es el nivel avanzado para tu peso.
                         </p>
                     </template>
                 </section>
