@@ -69,6 +69,10 @@ export function elegirGrupo(id) {
     filtros.material = null;
 }
 
+export function buscarEjercicio(id) {
+    return catalogo.ejercicios.find((ejercicio) => ejercicio.id === id);
+}
+
 // "pivot" es la fila de ejercicio_grupo que une el ejercicio con ese grupo
 export function grupoPrincipal(ejercicio) {
     return ejercicio.grupos.find((grupo) => grupo.pivot.tipo === 'principal');

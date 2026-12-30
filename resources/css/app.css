@@ -65,6 +65,53 @@ h1 {
     color: #a3a3a8;
 }
 
+.boton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    border-radius: 14px;
+    background: var(--acento);
+    font-family: var(--fuente-titulos);
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #0b0b0c;
+    cursor: pointer;
+}
+
+.boton.secundario {
+    background: #26262b;
+    color: #f5f5f2;
+}
+
+.boton:disabled {
+    opacity: 0.5;
+}
+
+.error {
+    font-size: 13px;
+    color: #ff6b6b;
+}
+
+/* Barra pegada abajo, justo encima de las pestañas */
+.barra-fija {
+    position: fixed;
+    right: 0;
+    bottom: 76px;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 480px;
+    min-height: 64px;
+    margin: 0 auto;
+    padding: 8px 16px;
+    background: #202024;
+}
+
 .volver {
     display: flex;
     flex: none;

@@ -24,3 +24,10 @@ export async function api(metodo, ruta, datos) {
 
     return cuerpo;
 }
+
+// El primer mensaje de Laravel o, si no ha llegado a contestar, uno general
+export function mensajeDe(error) {
+    const [primero] = Object.values(error.errores ?? {});
+
+    return primero?.[0] ?? 'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.';
+}

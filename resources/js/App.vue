@@ -1,6 +1,8 @@
 <script setup>
-import { watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { cargarEntreno, entreno, vaciarEntreno } from './entreno';
+import { vaciarRutina } from './rutina';
 import { aplicarAcento, sesion } from './sesion';
 
 const router = useRouter();
@@ -15,19 +17,41 @@ const PESTANAS = [
 
 const rutaActual = useRoute();
 
-// La ficha /ejercicios/7 también marca la pestaña Ejercicios
-function estaActiva(ruta) {
-    return rutaActual.path === ruta || rutaActual.path.startsWith(ruta + '/');
-}
+const pestanaActiva = ref('/ejercicios');
+
+watch(
+    () => rutaActual.fullPath,
+    () => {
+        // Con ?dia= está eligiendo ejercicios para su rutina
+        const pestana = rutaActual.query.dia ? '/rutina' : (rutaActual.meta.pestana ?? rutaActual.path);
+
+        if (pestana !== 'anterior') {
+            pestanaActiva.value = pestana;
+        }
+    },
+    { immediate: true },
+);
+
+// Al volver a la app (o desbloquear el móvil) puede que ya sea otro día
+onMounted(() => {
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && entreno.fecha) {
+            // Si no hay conexión no pasa nada: se quedan los datos que había
+            cargarEntreno().catch(() => {});
+        }
+    });
+});
 
 // Cada vez que cambia el color del usuario (al entrar, guardar o salir), se aplica
 watch(() => sesion.usuario?.color_acento, aplicarAcento, { immediate: true });
 
-// Si deja de haber usuario (cierra sesión o caduca), se va al login
+// Si deja de haber usuario (cierra sesión o caduca), se olvidan sus datos y se va al login
 watch(
     () => sesion.usuario,
     (usuario) => {
         if (!usuario) {
+            vaciarRutina();
+            vaciarEntreno();
             router.push('/login');
         }
     },
@@ -44,7 +68,7 @@ watch(
             v-for="pestana in PESTANAS"
             :key="pestana.ruta"
             :to="pestana.ruta"
-            :class="{ activa: estaActiva(pestana.ruta) }"
+            :class="{ activa: pestana.ruta === pestanaActiva }"
         >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
                 <path :d="pestana.icono" />

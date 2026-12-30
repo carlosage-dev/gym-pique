@@ -11,6 +11,7 @@ return [
     ],
     'max' => [
         'string' => 'Usa como máximo :max caracteres.',
+        'array' => 'Como máximo puede haber :max.',
     ],
 
     'numeric' => 'Escribe un número.',
@@ -22,10 +23,22 @@ return [
     'after' => 'La fecha no es válida.',
     'before' => 'La fecha tiene que ser anterior a hoy.',
     'in' => 'Esa opción no es válida.',
+    'exists' => 'Ese dato ya no existe.',
+    'distinct' => 'Hay un ejercicio repetido.',
+    'decimal' => 'Usa como máximo dos decimales.',
+    'after_or_equal' => 'La fecha no es válida.',
+    'before_or_equal' => 'La fecha no es válida.',
 
     'attributes' => [
         'name' => 'el nombre',
         'email' => 'el email',
         'password' => 'la contraseña',
+        'peso_kg' => 'el peso',
+        'repeticiones' => 'las repeticiones',
+        'ejercicios.*.series_objetivo' => 'las series',
+        'ejercicios.*.repeticiones_objetivo' => 'las repeticiones',
+        'ejercicios.*.peso_objetivo' => 'el peso',
+        'ejercicios.*.descanso_objetivo' => 'el descanso',
+        'descanso_ejercicios' => 'el descanso entre ejercicios',
     ],
 ];

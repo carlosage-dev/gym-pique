@@ -1,22 +1,141 @@
 <script setup>
-import { iniciales, sesion } from '../sesion';
+import { computed, ref } from 'vue';
+import { mensajeDe } from '../api';
+import { buscarEjercicio, cargarCatalogo } from '../catalogo';
+import Carga from '../componentes/Carga.vue';
+import SubirPeso from '../componentes/SubirPeso.vue';
+import {
+    cargarEntreno,
+    diaDeHoy,
+    entreno,
+    estaHecho,
+    kilos,
+    pesoDe,
+    pesoRecomendado,
+    planDeHoy,
+    resumenSeries,
+    seriesDeHoy,
+    terminarEntreno,
+} from '../entreno';
+import { DIAS, fechaDeHoy } from '../fechas';
+import { cargarRutina, diaDe, planificarPeso, rutina, tituloDia } from '../rutina';
+import { iniciales } from '../sesion';
+
+const error = ref('');
+
+const dia = computed(() => diaDeHoy());
+const plan = computed(() => planDeHoy());
+const hechos = computed(() => plan.value.filter(estaHecho).length);
+const nombreDia = computed(() => DIAS[dia.value - 1].nombre);
+const titulo = computed(() => (diaDe(dia.value).ejercicios.length ? tituloDia(dia.value) : 'Entreno libre'));
+
+// Ha pasado de medianoche y sigue con el entreno que empezó ayer
+const vieneDeAyer = computed(() => entreno.fecha !== null && entreno.fecha !== fechaDeHoy());
+
+const textoBoton = computed(() => {
+    if (entreno.terminado || hechos.value === plan.value.length) {
+        return 'Ver entreno';
+    }
+
+    return entreno.series.length ? 'Seguir entreno' : 'Empezar entreno';
+});
+
+// Al lado de cada ejercicio: lo que ha hecho o, si aún no lo ha terminado, lo que le toca
+function detalle(uno) {
+    if (estaHecho(uno)) {
+        return resumenSeries(seriesDeHoy(uno.ejercicio_id));
+    }
+
+    const objetivo = `${uno.series_objetivo}×${uno.repeticiones_objetivo}`;
+
+    return pesoDe(uno) > 0 ? `${objetivo} · ${kilos(pesoDe(uno))}` : objetivo;
+}
+
+async function intentar(accion) {
+    error.value = '';
+
+    try {
+        await accion();
+    } catch (fallo) {
+        error.value = mensajeDe(fallo);
+    }
+}
+
+function terminarElDeAyer() {
+    intentar(async () => {
+        await terminarEntreno();
+        await cargarEntreno();
+    });
+}
 </script>
 
 <template>
-    <header>
-        <span class="marca">Pique</span>
-        <RouterLink to="/perfil" class="avatar" aria-label="Perfil y ajustes">{{ iniciales }}</RouterLink>
-    </header>
+    <div class="pantalla">
+        <header>
+            <span class="marca">Pique</span>
+            <RouterLink to="/perfil" class="avatar" aria-label="Perfil y ajustes">{{ iniciales }}</RouterLink>
+        </header>
 
-    <h1>Hola, {{ sesion.usuario?.name }}</h1>
+        <Carga :tareas="[cargarCatalogo, cargarRutina, cargarEntreno]">
+            <section v-if="vieneDeAyer" class="tarjeta">
+                <p class="texto">Sigues con el entreno del {{ nombreDia.toLowerCase() }}. Cuando lo termines, pasarás al día de hoy.</p>
+                <button type="button" class="boton secundario" @click="terminarElDeAyer">Terminar ya</button>
+            </section>
+
+            <section v-if="plan.length" class="tarjeta">
+                <div class="cabecera">
+                    <span class="rotulo">{{ vieneDeAyer ? 'En curso' : 'Hoy' }} · {{ nombreDia }}</span>
+                    <span class="ayuda">{{ entreno.terminado ? 'Terminado · ' : '' }}{{ hechos }}/{{ plan.length }} hechos</span>
+                </div>
+                <h1>{{ titulo }}</h1>
+                <div class="barra"><span :style="{ width: `${(hechos / plan.length) * 100}%` }" /></div>
+
+                <ul>
+                    <li v-for="uno in plan" :key="uno.ejercicio_id" :class="{ hecho: estaHecho(uno) }">
+                        <RouterLink to="/entreno" @click="entreno.abierto = uno.ejercicio_id">
+                            <span class="circulo" aria-hidden="true">
+                                <svg v-if="estaHecho(uno)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
+                                    <path d="M5 12l5 5 9-10" />
+                                </svg>
+                            </span>
+                            <span class="nombre">{{ buscarEjercicio(uno.ejercicio_id).nombre }}</span>
+                            <span class="ayuda">{{ detalle(uno) }}</span>
+                        </RouterLink>
+                        <SubirPeso
+                            v-if="!estaHecho(uno) && pesoRecomendado(uno)"
+                            :peso="pesoRecomendado(uno)"
+                            :al-subir="(peso) => intentar(() => planificarPeso(dia, uno.ejercicio_id, peso))"
+                        />
+                    </li>
+                </ul>
+
+                <RouterLink to="/entreno" class="boton">{{ textoBoton }}</RouterLink>
+            </section>
+
+            <section v-else-if="rutina.dias.length" class="tarjeta">
+                <span class="rotulo">Hoy · {{ nombreDia }}</span>
+                <h1>Descanso</h1>
+                <p class="texto">El músculo crece cuando descansa. Si te apetece entrenar, elige un ejercicio.</p>
+                <RouterLink to="/ejercicios" class="boton secundario">Entrenar por libre</RouterLink>
+            </section>
+
+            <section v-else class="tarjeta">
+                <h1>Monta tu rutina</h1>
+                <p class="texto">Elige qué ejercicios haces cada día y aquí verás lo que te toca.</p>
+                <RouterLink to="/rutina" class="boton">Crear mi rutina</RouterLink>
+            </section>
+
+            <p v-if="error" class="error" role="alert">{{ error }}</p>
+        </Carga>
+    </div>
 </template>
 
 <style scoped>
-header {
+header,
+.cabecera {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 20px;
 }
 
 .marca {
@@ -26,5 +145,78 @@ header {
     font-weight: 800;
     text-transform: uppercase;
     color: var(--acento);
+}
+
+h1 {
+    line-height: 1;
+}
+
+.barra {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #2a2a2f;
+}
+
+.barra span {
+    display: block;
+    height: 100%;
+    background: var(--acento);
+}
+
+li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid #222226;
+}
+
+li a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 6px 0;
+}
+
+.circulo {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #3a3a40;
+    border-radius: 50%;
+}
+
+.nombre {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.hecho .circulo {
+    border-color: var(--acento);
+    background: var(--acento);
+    color: #0b0b0c;
+}
+
+.hecho .nombre {
+    color: #a3a3a8;
+}
+
+li .ayuda {
+    max-width: 55%;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.texto {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #e6e6e2;
 }
 </style>

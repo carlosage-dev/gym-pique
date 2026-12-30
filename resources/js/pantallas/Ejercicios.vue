@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { mensajeDe } from '../api';
 import {
     MATERIALES,
     cargarCatalogo,
@@ -9,29 +11,27 @@ import {
     filtros,
     grupoPrincipal,
 } from '../catalogo';
+import Carga from '../componentes/Carga.vue';
 import IconoMaterial from '../componentes/IconoMaterial.vue';
 import Silueta from '../componentes/Silueta.vue';
+import { DIAS } from '../fechas';
+import { alternarEjercicio, cargarRutina, diaDe, estaEnDia } from '../rutina';
 
 const ZONAS = [
     { clave: 'superior', nombre: 'Tren superior' },
     { clave: 'inferior', nombre: 'Tren inferior' },
 ];
 
-const fallo = ref(false);
+const ruta = useRoute();
+
+// /ejercicios?dia=1 viene de la rutina: cada ejercicio lleva un botón para añadirlo al lunes
+const dia = computed(() => DIAS.find((uno) => uno.numero === Number(ruta.query.dia)));
+const anadidos = computed(() => diaDe(dia.value.numero).ejercicios.length);
+const guardando = ref(false);
+const error = ref('');
+
 const buscando = ref(filtros.texto !== '');
 const buscador = ref(null);
-
-async function cargar() {
-    fallo.value = false;
-
-    try {
-        await cargarCatalogo();
-    } catch {
-        fallo.value = true;
-    }
-}
-
-cargar();
 
 const gruposDeZona = computed(() => catalogo.grupos.filter((grupo) => grupo.zona === filtros.zona));
 const grupoElegido = computed(() => catalogo.grupos.find((grupo) => grupo.id === filtros.grupoId));
@@ -64,6 +64,19 @@ const resultados = computed(() => {
     );
 });
 
+async function alternar(ejercicio) {
+    error.value = '';
+    guardando.value = true;
+
+    try {
+        await alternarEjercicio(dia.value.numero, ejercicio.id);
+    } catch (fallo) {
+        error.value = mensajeDe(fallo);
+    } finally {
+        guardando.value = false;
+    }
+}
+
 async function alternarBuscador() {
     buscando.value = !buscando.value;
     filtros.texto = '';
@@ -77,7 +90,7 @@ async function alternarBuscador() {
 </script>
 
 <template>
-    <div class="pantalla">
+    <div class="pantalla" :class="{ anadiendo: dia }">
         <header>
             <h1>Ejercicios</h1>
             <button
@@ -103,14 +116,7 @@ async function alternarBuscador() {
             aria-label="Nombre o músculo"
         >
 
-        <div v-if="fallo" class="aviso">
-            <p>No se han podido cargar los ejercicios.</p>
-            <button type="button" @click="cargar">Reintentar</button>
-        </div>
-
-        <p v-else-if="!catalogo.cargado" class="aviso">Cargando ejercicios…</p>
-
-        <template v-else>
+        <Carga :tareas="[cargarCatalogo, cargarRutina]">
             <template v-if="!hayTexto">
                 <div class="zonas" role="group" aria-label="Tren">
                     <button
@@ -173,17 +179,39 @@ async function alternarBuscador() {
                                 {{ MATERIALES[ejercicio.material].nombre }}
                             </span>
                         </span>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                        <svg v-if="!dia" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                             <path d="M9 6l6 6-6 6" />
                         </svg>
                     </RouterLink>
+                    <button
+                        v-if="dia"
+                        type="button"
+                        :class="{ elegido: estaEnDia(dia.numero, ejercicio.id) }"
+                        :aria-pressed="estaEnDia(dia.numero, ejercicio.id)"
+                        :aria-label="`${ejercicio.nombre} el ${dia.nombre.toLowerCase()}`"
+                        :disabled="guardando"
+                        @click="alternar(ejercicio)"
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true">
+                            <path :d="estaEnDia(dia.numero, ejercicio.id) ? 'M5 12l5 5 9-10' : 'M12 5v14M5 12h14'" />
+                        </svg>
+                    </button>
                 </li>
             </ul>
 
             <p v-else class="aviso">
                 {{ hayTexto ? 'No hay ningún ejercicio con ese nombre.' : 'Este grupo no tiene ejercicios con ese material.' }}
             </p>
-        </template>
+
+            <div v-if="dia" class="barra-fija">
+                <p>
+                    <strong>{{ dia.nombre }}</strong>
+                    <span v-if="error" class="error" role="alert">{{ error }}</span>
+                    <span v-else class="ayuda">{{ anadidos }} {{ anadidos === 1 ? 'ejercicio' : 'ejercicios' }}</span>
+                </p>
+                <RouterLink to="/rutina" class="boton">Listo</RouterLink>
+            </div>
+        </Carga>
     </div>
 </template>
 
@@ -295,18 +323,60 @@ ul {
     gap: 8px;
 }
 
-li a {
+li {
     display: flex;
     align-items: center;
-    gap: 12px;
     padding: 8px 14px 8px 8px;
     border-radius: 14px;
     background: #161618;
 }
 
+li a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
 li svg {
     flex: none;
     color: var(--acento);
+}
+
+li button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #26262b;
+}
+
+li .elegido {
+    background: var(--acento);
+}
+
+li .elegido svg {
+    color: #0b0b0c;
+}
+
+/* Hueco para que la barra de abajo no tape el último ejercicio */
+.anadiendo {
+    padding-bottom: 72px;
+}
+
+.barra-fija p {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    font-size: 14px;
+}
+
+.barra-fija .boton {
+    flex: 1;
 }
 
 .texto {
@@ -333,11 +403,5 @@ li svg {
     background: #161618;
     font-size: 13px;
     color: #a3a3a8;
-}
-
-.aviso button {
-    margin-top: 8px;
-    font-weight: 700;
-    color: var(--acento);
 }
 </style>

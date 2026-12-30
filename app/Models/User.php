@@ -7,6 +7,8 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -38,5 +40,21 @@ class User extends Authenticatable
             'fecha_nacimiento' => 'date:Y-m-d',
             'peso' => 'float',
         ];
+    }
+
+    public function rutinas(): HasMany
+    {
+        return $this->hasMany(Rutina::class, 'usuario_id');
+    }
+
+    public function entrenamientos(): HasMany
+    {
+        return $this->hasMany(Entrenamiento::class, 'usuario_id');
+    }
+
+    // Todas sus series, pasando por la tabla entrenamientos
+    public function series(): HasManyThrough
+    {
+        return $this->hasManyThrough(Serie::class, Entrenamiento::class, 'usuario_id');
     }
 }

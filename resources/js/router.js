@@ -3,6 +3,7 @@ import Hoy from './pantallas/Hoy.vue';
 import Ejercicios from './pantallas/Ejercicios.vue';
 import Ejercicio from './pantallas/Ejercicio.vue';
 import Rutina from './pantallas/Rutina.vue';
+import Entreno from './pantallas/Entreno.vue';
 import Kcal from './pantallas/Kcal.vue';
 import Pique from './pantallas/Pique.vue';
 import Login from './pantallas/Login.vue';
@@ -17,14 +18,22 @@ const router = createRouter({
         { path: '/registro', component: Registro, meta: { publica: true } },
         { path: '/', component: Hoy },
         { path: '/ejercicios', component: Ejercicios },
-        { path: '/ejercicios/:id', component: Ejercicio },
+        // meta.pestana: la pestaña que se marca abajo en las pantallas que no tienen la suya.
+        // La ficha se abre desde varias: 'anterior' deja marcada la de donde vienes
+        { path: '/ejercicios/:id', component: Ejercicio, meta: { pestana: 'anterior' } },
+        { path: '/entreno', component: Entreno, meta: { pestana: '/' } },
         { path: '/rutina', component: Rutina },
         { path: '/kcal', component: Kcal },
         { path: '/pique', component: Pique },
         { path: '/perfil', component: Perfil },
     ],
     // Al cambiar de pantalla se empieza arriba; con el botón atrás, donde estabas
-    scrollBehavior(destino, origen, posicionGuardada) {
+    async scrollBehavior(destino, origen, posicionGuardada) {
+        if (posicionGuardada) {
+            // Se espera un momento a que la pantalla esté pintada: antes no hay adónde bajar
+            await new Promise((seguir) => setTimeout(seguir, 50));
+        }
+
         return posicionGuardada ?? { top: 0 };
     },
 });
