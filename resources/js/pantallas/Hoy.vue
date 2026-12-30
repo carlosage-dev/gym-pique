@@ -5,6 +5,8 @@ import { mensajeDe } from '../api';
 import { buscarEjercicio, cargarCatalogo } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
 import Circulo from '../componentes/Circulo.vue';
+import Quitados from '../componentes/Quitados.vue';
+import QuitarDeHoy from '../componentes/QuitarDeHoy.vue';
 import SubirPeso from '../componentes/SubirPeso.vue';
 import {
     cargarEntreno,
@@ -70,9 +72,9 @@ function abrir(uno) {
     router.push('/entreno');
 }
 
-// Si con ese ya están todos, el entreno se da por terminado
-function marcado() {
-    if (plan.value.every(estaHecho)) {
+// Al marcar o quitar uno: si los que quedan ya están hechos, el entreno se da por terminado
+function revisar() {
+    if (plan.value.length && plan.value.every(estaHecho)) {
         intentar(terminarEntreno);
     }
 }
@@ -111,7 +113,7 @@ function terminarElDeAyer() {
                         <Circulo
                             :plan="uno"
                             :nombre="buscarEjercicio(uno.ejercicio_id).nombre"
-                            @hecho="marcado"
+                            @hecho="revisar"
                             @abrir="abrir(uno)"
                             @error="(mensaje) => (error = mensaje)"
                         />
@@ -123,6 +125,12 @@ function terminarElDeAyer() {
                             v-if="!estaHecho(uno) && pesoRecomendado(uno)"
                             :peso="pesoRecomendado(uno)"
                             :al-subir="(peso) => intentar(() => planificarPeso(dia, uno.ejercicio_id, peso))"
+                        />
+                        <QuitarDeHoy
+                            v-if="!estaHecho(uno)"
+                            :plan="uno"
+                            :nombre="buscarEjercicio(uno.ejercicio_id).nombre"
+                            @quitado="revisar"
                         />
                     </li>
                 </ul>
@@ -142,6 +150,8 @@ function terminarElDeAyer() {
                 <p class="texto">Elige qué ejercicios haces cada día y aquí verás lo que te toca.</p>
                 <RouterLink to="/rutina" class="boton">Crear mi rutina</RouterLink>
             </section>
+
+            <Quitados />
 
             <p v-if="error" class="error" role="alert">{{ error }}</p>
         </Carga>
@@ -192,15 +202,15 @@ li {
 li a {
     display: flex;
     flex: 1;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
     min-width: 0;
-    min-height: 52px;
+    min-height: 56px;
     padding: 6px 0;
 }
 
 .nombre {
-    flex: 1;
     font-size: 14px;
     font-weight: 600;
 }
@@ -210,9 +220,7 @@ li a {
 }
 
 li .ayuda {
-    max-width: 55%;
     font-variant-numeric: tabular-nums;
-    text-align: right;
 }
 
 .texto {

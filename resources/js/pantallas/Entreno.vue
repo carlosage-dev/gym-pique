@@ -6,6 +6,7 @@ import { cargarCatalogo } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
 import Descanso from '../componentes/Descanso.vue';
 import EjercicioEntreno from '../componentes/EjercicioEntreno.vue';
+import Quitados from '../componentes/Quitados.vue';
 import {
     cargarEntreno,
     diaDeHoy,
@@ -58,6 +59,13 @@ function marcado(actual) {
 
     // Solo se despliega el siguiente si tenía abierto el que acaba de marcar
     if (abierto.value === actual.ejercicio_id || plan.value.every(estaHecho)) {
+        pasarAlSiguiente();
+    }
+}
+
+// Si lo que queda en la lista ya está hecho, el entreno se da por terminado
+function quitado() {
+    if (plan.value.length && plan.value.every(estaHecho)) {
         pasarAlSiguiente();
     }
 }
@@ -130,7 +138,9 @@ async function terminarYSalir() {
                 @abrir="abrir(uno.ejercicio_id)"
                 @hecha="serieHecha(uno)"
                 @marcado="marcado(uno)"
+                @quitado="quitado"
             />
+            <Quitados />
 
             <p v-if="plan.length && hechos === plan.length" class="fin" role="status">¡Entreno completado!</p>
             <p v-if="!plan.length" class="tarjeta">Hoy no te toca nada. Añade un ejercicio y entrena por libre.</p>

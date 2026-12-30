@@ -2,7 +2,7 @@ import { reactive, watch } from 'vue';
 import { api } from './api';
 import { buscarEjercicio } from './catalogo';
 import { diaDeLaSemana, fechaDeHoy } from './fechas';
-import { OBJETIVO_INICIAL, diaDe } from './rutina';
+import { OBJETIVO_INICIAL, diaDe, estaEnDia } from './rutina';
 import { sesion } from './sesion';
 
 // Nombre con el que se guardan los ajustes en el navegador
@@ -25,6 +25,8 @@ function estadoInicial() {
         ajustes: {},
         // Ejercicios que ha añadido hoy y que no están en su rutina
         anadidos: [],
+        // Ejercicios de su rutina que hoy no va a hacer
+        quitados: [],
         // La cuenta atrás: qué descanso es, cuándo acaba y cuánto dura, en milisegundos
         descanso: { titulo: '', fin: null, duracion: 0 },
     };
@@ -34,9 +36,9 @@ export const entreno = reactive(estadoInicial());
 
 // Los cambios de hoy se guardan en el navegador, para no perderlos al recargar la página
 watch(
-    () => [entreno.ajustes, entreno.anadidos],
-    ([ajustes, anadidos]) => {
-        const datos = { usuario: sesion.usuario?.id, fecha: entreno.fecha, ajustes, anadidos };
+    () => [entreno.ajustes, entreno.anadidos, entreno.quitados],
+    ([ajustes, anadidos, quitados]) => {
+        const datos = { usuario: sesion.usuario?.id, fecha: entreno.fecha, ajustes, anadidos, quitados };
 
         try {
             localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(datos));
@@ -49,7 +51,7 @@ watch(
 
 // Solo valen si son del mismo usuario y del mismo entreno
 function cambiosGuardados(fecha) {
-    const nada = { ajustes: {}, anadidos: [] };
+    const nada = { ajustes: {}, anadidos: [], quitados: [] };
 
     try {
         const datos = JSON.parse(localStorage.getItem(CLAVE_AJUSTES));
@@ -58,7 +60,7 @@ function cambiosGuardados(fecha) {
             return nada;
         }
 
-        return { ajustes: datos.ajustes, anadidos: datos.anadidos ?? [] };
+        return { ajustes: datos.ajustes, anadidos: datos.anadidos ?? [], quitados: datos.quitados ?? [] };
     } catch {
         return nada;
     }
@@ -181,9 +183,9 @@ export function diaDeHoy() {
     return diaDeLaSemana(entreno.fecha ?? fechaDeHoy());
 }
 
-// Lo que toca hoy según la rutina, más lo que haya añadido o hecho por libre
+// Lo que toca hoy según la rutina, menos lo que haya quitado, más lo que haya añadido o hecho por libre
 export function planDeHoy() {
-    const plan = [...diaDe(diaDeHoy()).ejercicios];
+    const plan = diaDe(diaDeHoy()).ejercicios.filter((uno) => !entreno.quitados.includes(uno.ejercicio_id));
     const otros = [...entreno.series.map((serie) => serie.ejercicio_id), ...entreno.anadidos];
 
     for (const id of otros) {
@@ -206,13 +208,35 @@ export function sePuedeQuitar(ejercicioId) {
 }
 
 export function anadirAHoy(ejercicioId) {
+    // Si es de la rutina y lo había quitado, basta con recuperarlo
+    entreno.quitados = entreno.quitados.filter((id) => id !== ejercicioId);
+
     if (!estaEnHoy(ejercicioId)) {
         entreno.anadidos.push(ejercicioId);
     }
 }
 
+// Solo cambia la lista de hoy: la rutina no se toca
 export function quitarDeHoy(ejercicioId) {
+    const hechas = seriesDeHoy(ejercicioId).length;
+
+    // Con series apuntadas no desaparece: se da por acabado con las que lleva
+    if (hechas) {
+        ajustar(ejercicioId, { series_objetivo: hechas });
+        entreno.descanso.fin = null;
+
+        return;
+    }
+
     entreno.anadidos = entreno.anadidos.filter((id) => id !== ejercicioId);
+
+    if (estaEnDia(diaDeHoy(), ejercicioId)) {
+        entreno.quitados.push(ejercicioId);
+    }
+
+    if (entreno.abierto === ejercicioId) {
+        entreno.abierto = undefined;
+    }
 }
 
 export function estaHecho(plan) {

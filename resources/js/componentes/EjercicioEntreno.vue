@@ -12,15 +12,14 @@ import {
     kilos,
     pesoRecomendado,
     propuesta,
-    quitarDeHoy,
     resumenSeries,
-    sePuedeQuitar,
     seriesAnteriores,
     seriesDeHoy,
 } from '../entreno';
 import { estaEnDia, planificarPeso } from '../rutina';
 import Circulo from './Circulo.vue';
 import Contador from './Contador.vue';
+import QuitarDeHoy from './QuitarDeHoy.vue';
 import SubirPeso from './SubirPeso.vue';
 
 const props = defineProps({
@@ -28,8 +27,8 @@ const props = defineProps({
     abierto: { type: Boolean, default: false },
 });
 
-// hecha: ha apuntado una serie. marcado: ha pulsado el círculo
-const emit = defineEmits(['abrir', 'hecha', 'marcado']);
+// hecha: ha apuntado una serie. marcado: ha pulsado el círculo. quitado: ha pulsado la cruz
+const emit = defineEmits(['abrir', 'hecha', 'marcado', 'quitado']);
 
 const ejercicio = computed(() => buscarEjercicio(props.plan.ejercicio_id));
 const hechas = computed(() => seriesDeHoy(props.plan.ejercicio_id));
@@ -112,6 +111,7 @@ function guardar() {
                 <span class="ayuda">{{ hechas.length }}/{{ plan.series_objetivo }} series</span>
             </button>
             <SubirPeso v-if="recomendado" :peso="recomendado" :al-subir="subirPeso" />
+            <QuitarDeHoy v-if="!hecho" :plan="plan" :nombre="ejercicio.nombre" @quitado="emit('quitado')" />
         </div>
 
         <p v-if="error && !abierto" class="error" role="alert">{{ error }}</p>
@@ -158,17 +158,7 @@ function guardar() {
                 <button class="boton" :class="{ secundario: hecho }" :disabled="guardando">
                     {{ hecho ? 'Añadir otra serie' : `Serie ${hechas.length + 1} hecha` }}
                 </button>
-                <div class="contadores">
-                    <RouterLink :to="`/ejercicios/${plan.ejercicio_id}`" class="tecnica">Técnica y vídeo</RouterLink>
-                    <button
-                        v-if="sePuedeQuitar(plan.ejercicio_id)"
-                        type="button"
-                        class="tecnica"
-                        @click="quitarDeHoy(plan.ejercicio_id)"
-                    >
-                        Quitar de hoy
-                    </button>
-                </div>
+                <RouterLink :to="`/ejercicios/${plan.ejercicio_id}`" class="tecnica">Técnica y vídeo</RouterLink>
             </form>
         </template>
     </section>
@@ -185,8 +175,9 @@ function guardar() {
 .titulo {
     display: flex;
     flex: 1;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
     min-width: 0;
     min-height: 44px;
     text-align: left;
@@ -194,7 +185,6 @@ function guardar() {
 }
 
 .nombre {
-    flex: 1;
     font-size: 15px;
     font-weight: 600;
 }
@@ -247,7 +237,6 @@ form {
 
 .tecnica {
     display: flex;
-    flex: 1;
     align-items: center;
     justify-content: center;
     height: 44px;
