@@ -60,9 +60,16 @@ async function elegir(clave) {
 
                 <template v-if="siguiente">
                     <progress :value="constancia.dias" :max="constancia.metas[siguiente]" :aria-label="`Camino a ${LOGROS[siguiente]}`" />
-                    <p class="ayuda">{{ faltan(siguiente) }} para cumplir {{ LOGROS[siguiente] }}. Si fallas un día, la cuenta vuelve a cero, pero no pierdes las tarjetas que ya tengas.</p>
+                    <p class="ayuda">{{ faltan(siguiente) }} para cumplir {{ LOGROS[siguiente] }}. Las tarjetas que ya tienes no se pierden.</p>
                 </template>
                 <p v-else class="ayuda">Un año entero. Las tienes todas.</p>
+
+                <p v-if="constancia.descanso" class="ayuda descanso">
+                    <strong>Semana de descanso gastada.</strong> Tendrás otra el {{ fechaCorta(constancia.descanso) }}. Hasta entonces, si fallas un día la cuenta vuelve a cero.
+                </p>
+                <p v-else class="ayuda descanso">
+                    <strong>Tienes una semana de descanso.</strong> Si fallas un día empieza sola: durante 7 días la cuenta se para, pero no vuelve a cero. Hay una cada 3 meses.
+                </p>
             </section>
 
             <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -122,6 +129,16 @@ header {
     font-size: 34px;
     font-weight: 800;
     line-height: 1;
+}
+
+.descanso {
+    padding-top: 10px;
+    border-top: 1px solid #26262b;
+}
+
+.descanso strong {
+    font-weight: 600;
+    color: #f5f5f2;
 }
 
 progress {

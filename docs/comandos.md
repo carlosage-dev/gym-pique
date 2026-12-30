@@ -1,0 +1,273 @@
+# Comandos para probar Pique
+
+Guía para probar cosas en local sin esperar semanas: desbloquear tarjetas, simular entrenos, crear amigos...
+
+> **Solo en local.** En la web los datos son de verdad y no hay botón de deshacer. Antes de probar algo
+> que borre, haz una [copia de seguridad](#7-copia-de-seguridad).
+
+## 1. Dónde se escriben
+
+**Las consultas SQL**, en Adminer: http://localhost:8080 → sistema **PostgreSQL**, servidor `db`, y usuario,
+contraseña y base de datos de tu `.env`. Después, **Comando SQL**.
+
+Cambia siempre `tu@email.com` por el email de tu cuenta. Al terminar, recarga la app.
+
+**Los demás comandos**, en PowerShell, dentro de la carpeta del proyecto y con los contenedores arrancados.
+
+## 2. Tarjetas
+
+| Logro | Días sin fallar | Tarjetas |
+|---|---|---|
+| (gratis) | 0 | Las otras 14 |
+| `2_semanas` | 14 | Burbujas, Meteoro, Casino, Aura |
+| `4_semanas` | 28 | Volcán, Runas, Tajo, Ninja |
+| `3_meses` | 90 | Militar |
+| `6_meses` | 180 | Rey |
+| `1_ano` | 365 | Dios |
+
+### Desbloquear todas
+
+```sql
+INSERT INTO logros
+SELECT id, logro, CURRENT_DATE
+FROM users, unnest(ARRAY['2_semanas', '4_semanas', '3_meses', '6_meses', '1_ano']) AS logro
+WHERE email = 'tu@email.com'
+ON CONFLICT DO NOTHING;
+```
+
+### Desbloquear solo un grupo
+
+```sql
+INSERT INTO logros
+SELECT id, '3_meses', CURRENT_DATE FROM users WHERE email = 'tu@email.com'
+ON CONFLICT DO NOTHING;
+```
+
+### Ver cuáles tienes
+
+```sql
+SELECT logro, logros.fecha
+FROM logros JOIN users ON users.id = logros.usuario_id
+WHERE email = 'tu@email.com';
+```
+
+### Bloquear solo un grupo
+
+```sql
+DELETE FROM logros
+WHERE logro = '3_meses' AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+```
+
+### Bloquear todas
+
+Lleva dos partes. La segunda te pone la de Discos: si no, seguirías llevando una tarjeta bloqueada.
+
+```sql
+DELETE FROM logros WHERE usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+UPDATE users SET tarjeta = 'discos' WHERE email = 'tu@email.com';
+```
+
+Si de verdad cumples los días, la app te las vuelve a dar al recargar.
+
+## 3. Constancia y racha
+
+### Simular que llevas tiempo entrenando
+
+Crea entrenos vacíos en los días que tocan según tu rutina, así que necesitas tener una. Sirve para ver el
+aviso de tarjeta ganada, si ese logro no lo tenías ya. Pon algún día más de los que pide el logro: 20 para las 2 semanas,
+35 para las 4, 95 para los 3 meses, 185 para los 6 y 370 para el año.
+
+```sql
+INSERT INTO entrenamientos (usuario_id, fecha)
+SELECT users.id, CURRENT_DATE - n
+FROM users
+JOIN rutinas ON rutinas.usuario_id = users.id AND rutinas.activa
+JOIN dias_rutina ON dias_rutina.rutina_id = rutinas.id
+JOIN generate_series(1, 35) AS n ON EXTRACT(ISODOW FROM CURRENT_DATE - n) = dias_rutina.dia_semana
+WHERE email = 'tu@email.com'
+ON CONFLICT DO NOTHING;
+```
+
+### Probar la semana de descanso
+
+Primero simula los 35 días de arriba. Esto quita los entrenos vacíos de hace entre 8 y 14 días, como si te hubieras
+ido de vacaciones. En **Mi tarjeta** la cuenta baja un poco, pero no vuelve a cero, y pone que la has gastado.
+
+```sql
+DELETE FROM entrenamientos
+WHERE usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com')
+  AND fecha BETWEEN CURRENT_DATE - 14 AND CURRENT_DATE - 8
+  AND NOT EXISTS (SELECT 1 FROM series WHERE entrenamiento_id = entrenamientos.id);
+```
+
+Para ver cómo se rompe, cambia `CURRENT_DATE - 14` por `CURRENT_DATE - 21`: son dos semanas y solo se perdona una.
+
+### Deshacer la simulación
+
+Borra los entrenos que no tienen ninguna serie. Los tuyos de verdad no los toca.
+
+```sql
+DELETE FROM entrenamientos
+WHERE usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com')
+  AND fecha < CURRENT_DATE
+  AND NOT EXISTS (SELECT 1 FROM series WHERE entrenamiento_id = entrenamientos.id);
+```
+
+## 4. Amigos y ranking
+
+### Crear tres amigos de prueba
+
+Ya aceptados, cada uno con su tarjeta y su color, y con marca en press banca. Con estas cuentas no se puede
+iniciar sesión.
+
+```sql
+INSERT INTO users (name, email, password, peso, tarjeta, color_acento) VALUES
+    ('Dani', 'dani@prueba.local', 'x', 82, 'rey', '#18C8FF'),
+    ('Sergio', 'sergio@prueba.local', 'x', 90, 'ninja', '#B26BFF'),
+    ('Álex', 'alex@prueba.local', 'x', 74, 'volcan', '#FF6A13');
+
+INSERT INTO amistades (usuario_id, amigo_id, estado)
+SELECT yo.id, amigo.id, 'aceptada'
+FROM users AS yo, users AS amigo
+WHERE yo.email = 'tu@email.com' AND amigo.email LIKE '%@prueba.local';
+
+INSERT INTO entrenamientos (usuario_id, fecha)
+SELECT id, CURRENT_DATE - 1 FROM users WHERE email LIKE '%@prueba.local';
+
+INSERT INTO series (entrenamiento_id, ejercicio_id, numero, peso_kg, repeticiones)
+SELECT entrenamientos.id, ejercicios.id, 1, users.peso, 8
+FROM users
+JOIN entrenamientos ON entrenamientos.usuario_id = users.id
+JOIN ejercicios ON ejercicios.nombre = 'Press banca'
+WHERE users.email LIKE '%@prueba.local';
+```
+
+### Cambiarles la tarjeta
+
+Las claves están en `app/Services/Tarjetas.php`: `lata`, `barra_doblada`, `mesa_mezclas`, `militar`, `dios`...
+
+```sql
+UPDATE users SET tarjeta = 'dios' WHERE email = 'dani@prueba.local';
+```
+
+### Borrarlos
+
+Con ellos se borran sus entrenos, sus series y las amistades (`ON DELETE CASCADE`).
+
+```sql
+DELETE FROM users WHERE email LIKE '%@prueba.local';
+```
+
+### Probar las solicitudes
+
+Mejor con dos cuentas de verdad: una en la ventana normal y otra en una de incógnito.
+
+## 5. Series y progreso
+
+### Llenar la gráfica de un ejercicio
+
+Ocho entrenos de press banca, uno por semana, subiendo 2,5 kg cada vez.
+
+```sql
+INSERT INTO entrenamientos (usuario_id, fecha)
+SELECT id, CURRENT_DATE - 7 * n FROM users, generate_series(1, 8) AS n
+WHERE email = 'tu@email.com'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO series (entrenamiento_id, ejercicio_id, numero, peso_kg, repeticiones)
+SELECT entrenamientos.id, ejercicios.id, 100 + serie, 80 - 2.5 * (CURRENT_DATE - fecha) / 7, 8
+FROM entrenamientos
+JOIN users ON users.id = entrenamientos.usuario_id
+JOIN ejercicios ON ejercicios.nombre = 'Press banca'
+CROSS JOIN generate_series(1, 3) AS serie
+WHERE email = 'tu@email.com'
+  AND fecha < CURRENT_DATE AND fecha >= CURRENT_DATE - 56 AND (CURRENT_DATE - fecha) % 7 = 0;
+```
+
+Llevan el número 101, 102 y 103 para no mezclarse con las tuyas. Para borrarlas:
+
+```sql
+DELETE FROM series
+WHERE numero > 100
+  AND entrenamiento_id IN (
+      SELECT entrenamientos.id FROM entrenamientos
+      JOIN users ON users.id = entrenamientos.usuario_id WHERE email = 'tu@email.com'
+  );
+```
+
+Después, [deshaz la simulación](#deshacer-la-simulación) para quitar los días que se han quedado vacíos.
+
+### Que salga la sugerencia de subir peso
+
+Sale si en todas las series de la última vez llegaste a 12 repeticiones. Esto pone 12 en las últimas que hiciste:
+
+```sql
+UPDATE series SET repeticiones = 12
+WHERE entrenamiento_id = (
+    SELECT entrenamientos.id FROM entrenamientos
+    JOIN users ON users.id = entrenamientos.usuario_id
+    JOIN series AS hechas ON hechas.entrenamiento_id = entrenamientos.id
+    WHERE email = 'tu@email.com' AND fecha < CURRENT_DATE
+    ORDER BY fecha DESC LIMIT 1
+);
+```
+
+Esta cambia series tuyas y no se puede deshacer.
+
+### Empezar el entreno de hoy de cero
+
+```sql
+DELETE FROM entrenamientos
+WHERE fecha = CURRENT_DATE AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+```
+
+`CURRENT_DATE` va con la hora de Docker, que es UTC: entre las 00:00 y las 02:00 todavía es el día anterior.
+
+## 6. Comandos del proyecto
+
+| Para qué | Comando |
+|---|---|
+| Arrancar | `docker compose up -d` |
+| Parar | `docker compose down` (nunca con `-v`: borra la base de datos) |
+| Ver si todo está en marcha | `docker compose ps` |
+| Crear las tablas nuevas | `docker compose exec app php artisan migrate` |
+| Crear las tablas y poner al día los ejercicios | `docker compose exec app php artisan migrate --seed` |
+| Qué migraciones están hechas | `docker compose exec app php artisan migrate:status` |
+| Deshacer la última tanda de migraciones | `docker compose exec app php artisan migrate:rollback` |
+| Ver todas las rutas de la API | `docker compose exec app php artisan route:list --path=api` |
+| Probar código PHP suelto | `docker compose exec app php artisan tinker` |
+| Ver los errores de Laravel | `docker compose exec app tail -n 50 storage/logs/laravel.log` |
+| Ver los errores de Vite | `docker compose logs --tail 50 node` |
+| No se ven los cambios de Vue | `docker compose restart node` y Ctrl+F5 |
+| Error de permisos (`tempnam()`) | `docker compose exec app chmod -R a+rwX storage bootstrap/cache` |
+
+`docker compose exec app php artisan migrate:fresh --seed` **borra todo**, usuarios incluidos, y deja la base de datos como nueva.
+
+### En tinker
+
+`$yo->constancia(...)` dice la racha, los días que llevas y desde cuándo tendrás otra semana de descanso
+(`null` si la tienes ya). Para salir, `exit`.
+
+```php
+$yo = App\Models\User::firstWhere('email', 'tu@email.com');
+$yo->constancia(today()->toDateString());
+$yo->logros;
+```
+
+## 7. Copia de seguridad
+
+Los contenedores tienen que estar en marcha. Cambia `pique` si en tu `.env` el usuario o la base de datos se llaman de otra forma.
+
+**Guardar** (crea `copia.sql` en la carpeta del proyecto; está en `.gitignore`, porque lleva datos de usuarios):
+
+```powershell
+docker compose exec db pg_dump -U pique -d pique --clean --if-exists -f /tmp/copia.sql
+docker compose cp db:/tmp/copia.sql copia.sql
+```
+
+**Recuperar** (sustituye lo que haya por lo de la copia):
+
+```powershell
+docker compose cp copia.sql db:/tmp/copia.sql
+docker compose exec db psql -U pique -d pique -f /tmp/copia.sql
+```

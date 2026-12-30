@@ -15,9 +15,11 @@ class TarjetaController extends Controller
     {
         $fecha = $request->validate(['fecha' => EntrenoController::FECHA])['fecha'];
         $usuario = $request->user();
+        $constancia = $usuario->constancia($fecha);
 
         return response()->json([
-            'dias' => $usuario->diasSinFallar($fecha),
+            'dias' => $constancia['dias'],
+            'descanso' => $constancia['descanso'],
             'metas' => Tarjetas::LOGROS,
             'tarjetas' => Tarjetas::TARJETAS,
             // { "2_semanas": "2026-12-30" }. Sin (object), un array vacío llegaría como []

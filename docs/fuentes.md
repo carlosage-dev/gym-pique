@@ -13,9 +13,9 @@ Las webs se consultaron el 30 de diciembre de 2026.
 | Contar 12 repeticiones como máximo | Decisión nuestra, apoyada en estudios | `app/Services/Fuerza.php`, constante `RM` |
 | Nivel avanzado de cada ejercicio (100 %) | Tablas de Strength Level | `database/catalogo/ejercicios.php`, campo `referencia` |
 | Sugerir subir el peso | Recomendación del ACSM, adaptada | `entreno.js`, `pesoRecomendado` y `salto` |
-| Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `User::racha`, `rutina.js` |
+| Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `app/Services/Constancia.php`, `rutina.js` |
 | Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
-| Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `resources/js/tarjetas/` |
+| Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `app/Services/Constancia.php`, `resources/js/tarjetas/` |
 | Técnica de los ejercicios | Sin fuente: redactada para la app | `database/catalogo/ejercicios.php` |
 
 ## 1. RM estimado (repetición máxima)
@@ -130,7 +130,8 @@ Con pesos pequeños la subida pasa del 10 % (de 8 a 9 kg es un 13 %), porque no 
 ## 4. Decisiones nuestras, sin fuente
 
 - **Zonas del hexágono.** Espalda junta la alta y la baja. Pierna junta cuádriceps, glúteo y femoral; los gemelos no cuentan. Tampoco antebrazo ni abdomen.
-- **Racha.** Entrenos seguidos sin saltarte un día de tu rutina actual. Los descansos no la cortan; siete días sin entrenar, sí.
+- **Racha.** Entrenos seguidos sin saltarte un día de tu rutina actual. Los descansos no la cortan; siete días sin entrenar, sí. La semana de descanso también la salva.
+- **Semana de descanso.** Una cada 90 días. Se gasta sola con el primer fallo y perdona los de los siete días siguientes. Los días que faltas no suman para las tarjetas: la cuenta se para, no vuelve a cero.
 - **«Vas ganando 4 a 2».** Se cuenta en cuántas zonas tiene cada uno el porcentaje más alto. Una zona sin datos vale 0 y los empates no suman a nadie.
 - **Ranking por ejercicio.** La mejor marca de cada uno en 90 días, según el ejercicio:
   - *Con pesas*: el RM estimado en kilos, sin mirar lo que pesa cada uno.

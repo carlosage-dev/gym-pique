@@ -52,6 +52,8 @@ function estadoInicial() {
     return {
         // Días que lleva sin saltarse la rutina
         dias: 0,
+        // Desde cuándo vuelve a tener la semana de descanso. null = la tiene ya
+        descanso: null,
         // { "2_semanas": 14, ... }: días que pide cada logro
         metas: {},
         // { lata: null, ninja: "4_semanas", ... }: el logro que pide cada tarjeta
@@ -70,9 +72,9 @@ export function vaciarConstancia() {
 }
 
 export async function cargarConstancia() {
-    const { dias, metas, tarjetas, conseguidos } = await api('GET', `/tarjetas?fecha=${fechaDeHoy()}`);
+    const { dias, descanso, metas, tarjetas, conseguidos } = await api('GET', `/tarjetas?fecha=${fechaDeHoy()}`);
 
-    Object.assign(constancia, { dias, metas, requisitos: tarjetas, conseguidos });
+    Object.assign(constancia, { dias, descanso, metas, requisitos: tarjetas, conseguidos });
 }
 
 export async function revisarLogros() {

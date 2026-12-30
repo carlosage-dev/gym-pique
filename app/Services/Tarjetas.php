@@ -11,7 +11,7 @@ use App\Models\User;
  */
 class Tarjetas
 {
-    // Días seguidos sin saltarte ninguno de tu rutina
+    // Días seguidos sin saltarte ninguno de tu rutina (los cuenta Constancia)
     public const LOGROS = [
         '2_semanas' => 14,
         '4_semanas' => 28,
@@ -54,7 +54,7 @@ class Tarjetas
      */
     public function premiar(User $usuario, string $fecha): array
     {
-        $dias = $usuario->diasSinFallar($fecha);
+        $dias = $usuario->constancia($fecha)['dias'];
         $conseguidos = $usuario->logros()->pluck('logro')->all();
 
         $nuevos = array_keys(array_filter(
