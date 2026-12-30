@@ -40,16 +40,8 @@ function abrir(id) {
     entreno.abierto = abierto.value === id ? null : id;
 }
 
-async function serieHecha(actual) {
-    const siguiente = plan.value.find((uno) => !estaHecho(uno));
-
-    if (!siguiente) {
-        entreno.abierto = null;
-        await terminar();
-
-        return;
-    }
-
+// Ha apuntado una serie con el botón: empieza el descanso que toque
+function serieHecha(actual) {
     if (!estaHecho(actual)) {
         empezarDescanso('Entre series', actual.descanso_objetivo);
 
@@ -57,20 +49,36 @@ async function serieHecha(actual) {
     }
 
     empezarDescanso('Entre ejercicios', diaDe(diaDeHoy()).descanso_ejercicios);
+    pasarAlSiguiente();
+}
+
+// Ha marcado el ejercicio entero con el círculo: va por libre, así que no hay cuenta atrás
+function marcado(actual) {
+    entreno.descanso.fin = null;
+
+    // Solo se despliega el siguiente si tenía abierto el que acaba de marcar
+    if (abierto.value === actual.ejercicio_id || plan.value.every(estaHecho)) {
+        pasarAlSiguiente();
+    }
+}
+
+async function pasarAlSiguiente() {
+    const siguiente = plan.value.find((uno) => !estaHecho(uno));
+
+    // No queda ninguno: entreno terminado, y ya no hace falta descansar
+    if (!siguiente) {
+        entreno.descanso.fin = null;
+        entreno.abierto = null;
+        await terminar();
+
+        return;
+    }
+
     entreno.abierto = siguiente.ejercicio_id;
 
     // Se espera a que se despliegue para llevarlo al centro de la pantalla
     await nextTick();
     document.getElementById(`ejercicio-${siguiente.ejercicio_id}`)?.scrollIntoView({ block: 'center' });
-}
-
-// Con el círculo no se despliega nada nuevo, salvo que tuviera abierto ese mismo ejercicio
-function marcado(actual) {
-    if (abierto.value === actual.ejercicio_id || plan.value.every(estaHecho)) {
-        serieHecha(actual);
-    } else {
-        empezarDescanso('Entre ejercicios', diaDe(diaDeHoy()).descanso_ejercicios);
-    }
 }
 
 async function terminar() {
