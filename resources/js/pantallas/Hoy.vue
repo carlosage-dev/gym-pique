@@ -7,6 +7,7 @@ import Carga from '../componentes/Carga.vue';
 import Circulo from '../componentes/Circulo.vue';
 import Quitados from '../componentes/Quitados.vue';
 import QuitarDeHoy from '../componentes/QuitarDeHoy.vue';
+import Racha from '../componentes/Racha.vue';
 import SubirPeso from '../componentes/SubirPeso.vue';
 import {
     cargarEntreno,
@@ -91,7 +92,10 @@ function terminarElDeAyer() {
     <div class="pantalla">
         <header>
             <span class="marca">Pique</span>
-            <RouterLink to="/perfil" class="avatar" aria-label="Perfil y ajustes">{{ iniciales }}</RouterLink>
+            <div class="derecha">
+                <RouterLink to="/pique"><Racha /></RouterLink>
+                <RouterLink to="/perfil" class="avatar" aria-label="Perfil y ajustes">{{ iniciales }}</RouterLink>
+            </div>
         </header>
 
         <Carga :tareas="[cargarCatalogo, cargarRutina, cargarEntreno]">
@@ -164,6 +168,12 @@ header,
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+.derecha {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
 .marca {

@@ -5,6 +5,7 @@ use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\EntrenoController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\ProgresoController;
 use App\Http\Controllers\RutinaController;
 
 Route::prefix('api')->group(function () {
@@ -28,6 +29,8 @@ Route::prefix('api')->group(function () {
         Route::post('/series/varias', [EntrenoController::class, 'guardarVarias']);
         Route::delete('/series/varias', [EntrenoController::class, 'borrarVarias']);
         Route::delete('/series/{id}', [EntrenoController::class, 'borrarSerie'])->whereNumber('id');
+        Route::get('/progreso', [ProgresoController::class, 'mostrar']);
+        Route::get('/ejercicios/{ejercicio}/progreso', [ProgresoController::class, 'ejercicio'])->whereNumber('ejercicio');
         Route::get('/ejercicios/{ejercicio}/registro', [EntrenoController::class, 'registro'])->whereNumber('ejercicio');
     });
 });

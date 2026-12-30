@@ -6,12 +6,18 @@
  *     'video' => 'https://www.youtube.com/watch?v=...',
  *
  * Ojo: el nombre identifica al ejercicio. Si lo cambias aquí, se crea uno nuevo.
+ *
+ * 'referencia' es el RM de nivel avanzado en veces el peso corporal, y sirve para
+ * el hexágono de fuerza. Está calculado con las tablas para hombres de strengthlevel.com
+ * (hombre medio de unos 82 kg). En los de mancuernas, es el peso de cada una.
+ * Los ejercicios sin referencia tienen gráfica, pero no cuentan para el hexágono.
  */
 
 return [
     'Pecho' => [
         'Press banca' => [
             'material' => 'barra',
+            'referencia' => 1.55,
             'secundarios' => ['Tríceps', 'Hombros'],
             'tecnica' => [
                 'Ojos bajo la barra y pies firmes en el suelo.',
@@ -22,6 +28,7 @@ return [
         ],
         'Press inclinado con barra' => [
             'material' => 'barra',
+            'referencia' => 1.40,
             'secundarios' => ['Hombros', 'Tríceps'],
             'tecnica' => [
                 'Inclina el banco unos 30 grados.',
@@ -32,6 +39,7 @@ return [
         ],
         'Press banca con mancuernas' => [
             'material' => 'mancuernas',
+            'referencia' => 0.65,
             'secundarios' => ['Tríceps', 'Hombros'],
             'tecnica' => [
                 'Sube las mancuernas ayudándote con los muslos.',
@@ -42,6 +50,7 @@ return [
         ],
         'Press inclinado con mancuernas' => [
             'material' => 'mancuernas',
+            'referencia' => 0.60,
             'secundarios' => ['Hombros', 'Tríceps'],
             'tecnica' => [
                 'Inclina el banco unos 30 grados.',
@@ -102,6 +111,7 @@ return [
         ],
         'Press de pecho en máquina de discos' => [
             'material' => 'discos',
+            'referencia' => 1.50,
             'secundarios' => ['Tríceps', 'Hombros'],
             'tecnica' => [
                 'Ajusta el asiento: las asas a la altura del pecho.',
@@ -115,6 +125,8 @@ return [
     'Espalda alta' => [
         'Dominadas' => [
             'material' => 'sin_maquina',
+            'referencia' => 1.65,
+            'peso_corporal' => true,
             'secundarios' => ['Bíceps', 'Antebrazo'],
             'tecnica' => [
                 'Cuélgate con las manos algo más abiertas que los hombros.',
@@ -125,6 +137,7 @@ return [
         ],
         'Remo con barra' => [
             'material' => 'barra',
+            'referencia' => 1.40,
             'secundarios' => ['Bíceps', 'Espalda baja'],
             'tecnica' => [
                 'Inclina el tronco con la espalda recta y las rodillas algo dobladas.',
@@ -135,6 +148,7 @@ return [
         ],
         'Remo con mancuerna' => [
             'material' => 'mancuernas',
+            'referencia' => 0.70,
             'secundarios' => ['Bíceps', 'Antebrazo'],
             'tecnica' => [
                 'Apoya una rodilla y una mano en el banco.',
@@ -145,6 +159,7 @@ return [
         ],
         'Jalón al pecho' => [
             'material' => 'polea',
+            'referencia' => 1.30,
             'secundarios' => ['Bíceps'],
             'tecnica' => [
                 'Sujeta bien los muslos bajo el rodillo.',
@@ -155,6 +170,7 @@ return [
         ],
         'Remo en polea baja' => [
             'material' => 'polea',
+            'referencia' => 1.35,
             'secundarios' => ['Bíceps'],
             'tecnica' => [
                 'Siéntate con la espalda recta y las rodillas algo dobladas.',
@@ -165,6 +181,7 @@ return [
         ],
         'Pullover en polea' => [
             'material' => 'polea',
+            'referencia' => 0.95,
             'secundarios' => ['Tríceps'],
             'tecnica' => [
                 'De pie frente a la polea alta, tronco algo inclinado.',
@@ -185,6 +202,7 @@ return [
         ],
         'Remo en máquina de discos' => [
             'material' => 'discos',
+            'referencia' => 1.70,
             'secundarios' => ['Bíceps'],
             'tecnica' => [
                 'Apoya el pecho en el respaldo.',
@@ -198,6 +216,7 @@ return [
     'Espalda baja' => [
         'Peso muerto' => [
             'material' => 'barra',
+            'referencia' => 2.45,
             'secundarios' => ['Glúteo', 'Femoral', 'Espalda alta', 'Antebrazo'],
             'tecnica' => [
                 'Pies bajo la barra, separados como la cadera.',
@@ -241,6 +260,8 @@ return [
     'Tríceps' => [
         'Fondos' => [
             'material' => 'sin_maquina',
+            'referencia' => 1.95,
+            'peso_corporal' => true,
             'secundarios' => ['Pecho', 'Hombros'],
             'tecnica' => [
                 'Sujétate en las paralelas con los brazos estirados.',
@@ -251,6 +272,7 @@ return [
         ],
         'Press francés' => [
             'material' => 'barra',
+            'referencia' => 0.70,
             'secundarios' => [],
             'tecnica' => [
                 'Túmbate con la barra sobre el pecho y los brazos estirados.',
@@ -261,6 +283,7 @@ return [
         ],
         'Press cerrado' => [
             'material' => 'barra',
+            'referencia' => 1.50,
             'secundarios' => ['Pecho', 'Hombros'],
             'tecnica' => [
                 'Túmbate como en el press banca.',
@@ -291,6 +314,7 @@ return [
         ],
         'Extensión en polea' => [
             'material' => 'polea',
+            'referencia' => 0.95,
             'secundarios' => [],
             'tecnica' => [
                 'De pie frente a la polea alta.',
@@ -304,6 +328,7 @@ return [
     'Bíceps' => [
         'Curl con barra' => [
             'material' => 'barra',
+            'referencia' => 0.80,
             'secundarios' => ['Antebrazo'],
             'tecnica' => [
                 'De pie, con agarre a la anchura de los hombros.',
@@ -314,6 +339,7 @@ return [
         ],
         'Curl con mancuernas' => [
             'material' => 'mancuernas',
+            'referencia' => 0.40,
             'secundarios' => ['Antebrazo'],
             'tecnica' => [
                 'De pie o sentado, con los brazos a los lados.',
@@ -324,6 +350,7 @@ return [
         ],
         'Curl martillo' => [
             'material' => 'mancuernas',
+            'referencia' => 0.40,
             'secundarios' => ['Antebrazo'],
             'tecnica' => [
                 'Coge las mancuernas con las palmas enfrentadas.',
@@ -344,6 +371,7 @@ return [
         ],
         'Curl en polea' => [
             'material' => 'polea',
+            'referencia' => 0.85,
             'secundarios' => ['Antebrazo'],
             'tecnica' => [
                 'Polea baja y un paso atrás.',
@@ -354,6 +382,7 @@ return [
         ],
         'Curl en máquina' => [
             'material' => 'guiada',
+            'referencia' => 0.95,
             'secundarios' => [],
             'tecnica' => [
                 'Ajusta el asiento para apoyar bien los brazos.',
@@ -400,6 +429,7 @@ return [
     'Hombros' => [
         'Press militar' => [
             'material' => 'barra',
+            'referencia' => 1.00,
             'secundarios' => ['Tríceps', 'Abdomen'],
             'tecnica' => [
                 'De pie, con la barra a la altura de las clavículas.',
@@ -410,6 +440,7 @@ return [
         ],
         'Press de hombro con mancuernas' => [
             'material' => 'mancuernas',
+            'referencia' => 0.50,
             'secundarios' => ['Tríceps'],
             'tecnica' => [
                 'Sentado, con la espalda apoyada en el respaldo.',
@@ -420,6 +451,7 @@ return [
         ],
         'Elevaciones laterales' => [
             'material' => 'mancuernas',
+            'referencia' => 0.30,
             'secundarios' => [],
             'tecnica' => [
                 'De pie, con los codos algo doblados.',
@@ -470,6 +502,7 @@ return [
         ],
         'Press de hombro en máquina' => [
             'material' => 'guiada',
+            'referencia' => 1.30,
             'secundarios' => ['Tríceps'],
             'tecnica' => [
                 'Ajusta el asiento: las asas a la altura de los hombros.',
@@ -546,6 +579,7 @@ return [
     'Cuádriceps' => [
         'Sentadilla con barra' => [
             'material' => 'barra',
+            'referencia' => 2.10,
             'secundarios' => ['Glúteo', 'Femoral', 'Espalda baja'],
             'tecnica' => [
                 'Barra sobre los trapecios y pies a la anchura de los hombros.',
@@ -596,6 +630,7 @@ return [
         ],
         'Prensa' => [
             'material' => 'discos',
+            'referencia' => 3.85,
             'secundarios' => ['Glúteo', 'Femoral'],
             'tecnica' => [
                 'Pies a la anchura de los hombros en la plataforma.',
@@ -616,6 +651,7 @@ return [
         ],
         'Extensión de cuádriceps' => [
             'material' => 'guiada',
+            'referencia' => 1.65,
             'secundarios' => [],
             'tecnica' => [
                 'Alinea la rodilla con el eje de la máquina.',
@@ -629,6 +665,7 @@ return [
     'Glúteo' => [
         'Hip thrust' => [
             'material' => 'barra',
+            'referencia' => 2.55,
             'secundarios' => ['Femoral'],
             'tecnica' => [
                 'Apoya las escápulas en el banco y la barra en la cadera.',
@@ -682,6 +719,7 @@ return [
     'Femoral' => [
         'Peso muerto rumano' => [
             'material' => 'barra',
+            'referencia' => 2.00,
             'secundarios' => ['Glúteo', 'Espalda baja'],
             'tecnica' => [
                 'De pie, con la barra pegada a los muslos.',
@@ -712,6 +750,7 @@ return [
         ],
         'Curl femoral tumbado' => [
             'material' => 'guiada',
+            'referencia' => 1.10,
             'secundarios' => ['Gemelos'],
             'tecnica' => [
                 'Túmbate boca abajo, con las rodillas fuera del banco.',
@@ -722,6 +761,7 @@ return [
         ],
         'Curl femoral sentado' => [
             'material' => 'guiada',
+            'referencia' => 1.35,
             'secundarios' => ['Gemelos'],
             'tecnica' => [
                 'Alinea la rodilla con el eje de la máquina.',

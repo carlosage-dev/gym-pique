@@ -59,11 +59,13 @@ class CatalogoSeeder extends Seeder
                     'material' => $datos['material'],
                     'tecnica' => implode("\n", $datos['tecnica']),
                     'video' => $datos['video'] ?? null,
+                    'referencia' => $datos['referencia'] ?? null,
+                    'peso_corporal' => $datos['peso_corporal'] ?? false,
                 ];
             }
         }
 
-        Ejercicio::upsert($filas, ['nombre'], ['material', 'tecnica', 'video']);
+        Ejercicio::upsert($filas, ['nombre'], ['material', 'tecnica', 'video', 'referencia', 'peso_corporal']);
     }
 
     private function cargarRelaciones(array $catalogo): void

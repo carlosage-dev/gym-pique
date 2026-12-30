@@ -125,6 +125,7 @@ async function alternar(numero) {
                         </div>
                     </dl>
                     <p v-else class="ayuda">Aún no lo has hecho. Aquí verás tus últimos cinco días.</p>
+                    <RouterLink v-if="registro.length" :to="`/pique?ejercicio=${id}`" class="boton secundario">Ver mi progreso</RouterLink>
                 </section>
 
                 <div v-if="paraHoy" class="barra-fija">

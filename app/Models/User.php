@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 #[Fillable(['name',
 'email',
@@ -56,5 +57,34 @@ class User extends Authenticatable
     public function series(): HasManyThrough
     {
         return $this->hasManyThrough(Serie::class, Entrenamiento::class, 'usuario_id');
+    }
+
+    /**
+     * Entrenos seguidos, hasta el día anterior a la fecha, sin saltarse ninguno de la rutina.
+     * Los días de descanso ni suman ni cortan, pero una semana entera sin entrenar sí corta.
+     */
+    public function racha(string $fecha): int
+    {
+        $entrenados = $this->entrenamientos()->where('fecha', '<', $fecha)->pluck('id', 'fecha');
+        $diasRutina = $this->rutinas()->where('activa', true)->first()?->dias->pluck('dia_semana') ?? collect();
+
+        $racha = 0;
+        $descansos = 0;
+        $dia = Carbon::parse($fecha)->subDay();
+
+        while ($descansos < 7) {
+            if ($entrenados->has($dia->toDateString())) {
+                $racha++;
+                $descansos = 0;
+            } elseif ($diasRutina->contains($dia->dayOfWeekIso)) {
+                break;
+            } else {
+                $descansos++;
+            }
+
+            $dia->subDay();
+        }
+
+        return $racha;
     }
 }

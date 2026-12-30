@@ -13,6 +13,8 @@ function estadoInicial() {
         // El día del entreno: si pasa de medianoche, sigue siendo el día en que empezó
         fecha: null,
         terminado: false,
+        // Entrenos seguidos hasta ayer
+        racha: 0,
         series: [],
         // { id del ejercicio: series de la última vez que se hizo }
         anteriores: {},
@@ -177,6 +179,11 @@ export function ultimasSeries(ejercicioId) {
     const hoy = seriesDeHoy(ejercicioId);
 
     return hoy.length ? hoy : seriesAnteriores(ejercicioId);
+}
+
+// En cuanto apunta algo hoy, el entreno de hoy también cuenta
+export function rachaActual() {
+    return entreno.racha + (entreno.series.length ? 1 : 0);
 }
 
 export function diaDeHoy() {

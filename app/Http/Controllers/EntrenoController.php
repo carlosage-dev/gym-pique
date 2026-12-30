@@ -38,6 +38,7 @@ class EntrenoController extends Controller
         return response()->json([
             'fecha' => $fecha,
             'terminado' => $entreno?->terminado ?? false,
+            'racha' => $request->user()->racha($fecha),
             'series' => $entreno?->series ?? [],
             'anteriores' => $this->anteriores($request->user(), $fecha)->groupBy('ejercicio_id'),
         ]);
