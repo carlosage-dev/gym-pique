@@ -9,6 +9,7 @@ import Pique from './pantallas/Pique.vue';
 import Login from './pantallas/Login.vue';
 import Registro from './pantallas/Registro.vue';
 import Perfil from './pantallas/Perfil.vue';
+import Tarjetas from './pantallas/Tarjetas.vue';
 import { comprobarSesion, sesion } from './sesion';
 
 const router = createRouter({
@@ -26,6 +27,7 @@ const router = createRouter({
         { path: '/kcal', component: Kcal },
         { path: '/pique', component: Pique },
         { path: '/perfil', component: Perfil },
+        { path: '/tarjetas', component: Tarjetas, meta: { pestana: 'anterior' } },
     ],
     // Al cambiar de pantalla se empieza arriba; con el botón atrás, donde estabas
     async scrollBehavior(destino, origen, posicionGuardada) {

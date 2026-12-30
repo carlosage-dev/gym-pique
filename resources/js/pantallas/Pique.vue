@@ -1,48 +1,45 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { amigos, cargarAmigos } from '../amigos';
 import { api } from '../api';
 import { buscarEjercicio, cargarCatalogo } from '../catalogo';
+import AnadirAmigo from '../componentes/AnadirAmigo.vue';
 import Carga from '../componentes/Carga.vue';
+import FichasAmigos from '../componentes/FichasAmigos.vue';
+import FuerzaZonas from '../componentes/FuerzaZonas.vue';
 import GraficaLinea from '../componentes/GraficaLinea.vue';
-import Hexagono from '../componentes/Hexagono.vue';
+import Llama from '../componentes/Llama.vue';
+import Ranking from '../componentes/Ranking.vue';
+import Solicitudes from '../componentes/Solicitudes.vue';
+import { usarDatos } from '../datos';
 import { cargarEntreno, kilos, rachaActual } from '../entreno';
 
 const ruta = useRoute();
 
 const progreso = ref(null);
 const elegido = ref(null);
-const dias = ref([]);
-const fallo = ref(false);
 
 // No se guarda para la próxima vez: después de entrenar, los datos cambian
 async function cargarProgreso() {
     progreso.value = await api('GET', '/progreso');
 
-    // /pique?ejercicio=7 viene de la ficha; si no, el que más días ha hecho
-    const pedido = Number(ruta.query.ejercicio);
+    // Se respeta el que ya estaba elegido; si no, el de /pique?ejercicio=7, que viene
+    // de la ficha; y si no, el primero, que es el que más días ha hecho
     const { ejercicios } = progreso.value;
 
-    elegido.value = ejercicios.includes(pedido) ? pedido : (ejercicios[0] ?? null);
+    elegido.value = [elegido.value, Number(ruta.query.ejercicio)].find((id) => ejercicios.includes(id)) ?? ejercicios[0] ?? null;
 }
 
-watch(elegido, async (id) => {
-    fallo.value = false;
+// Al ganar o perder un amigo cambian los ejercicios que se pueden elegir
+function amigosCambiados() {
+    // Si falla, se queda la lista que había
+    cargarProgreso().catch(() => {});
+}
 
-    try {
-        const datos = await api('GET', `/ejercicios/${id}/progreso`);
-
-        // Si mientras tanto ha elegido otro, esta respuesta ya no vale
-        if (id === elegido.value) {
-            dias.value = datos;
-        }
-    } catch {
-        fallo.value = true;
-    }
-});
+const { datos: dias, cargando, fallo } = usarDatos(() => (elegido.value ? `/ejercicios/${elegido.value}/progreso` : null));
 
 const racha = computed(() => rachaActual());
-const conDatos = computed(() => progreso.value.zonas.some(({ rm }) => rm !== null));
 
 const opciones = computed(() =>
     progreso.value.ejercicios
@@ -51,7 +48,7 @@ const opciones = computed(() =>
 );
 
 // Sin peso no hay RM: en flexiones o planchas se enseñan las repeticiones
-const conRm = computed(() => dias.value.some(({ rm }) => rm !== null));
+const conRm = computed(() => (dias.value ?? []).some(({ rm }) => rm !== null));
 const medida = computed(() => {
     if (!conRm.value) {
         return 'Repeticiones';
@@ -60,7 +57,7 @@ const medida = computed(() => {
     return buscarEjercicio(elegido.value).peso_corporal ? 'RM estimado, con tu peso' : 'RM estimado';
 });
 const puntos = computed(() =>
-    dias.value
+    (dias.value ?? [])
         .map(({ fecha, rm, repeticiones }) => ({ fecha, valor: conRm.value ? rm : repeticiones }))
         .filter(({ valor }) => valor !== null),
 );
@@ -72,9 +69,19 @@ function formato(valor) {
 
 <template>
     <div class="pantalla">
-        <h1>Tu progreso</h1>
+        <header>
+            <h1>Pique</h1>
+            <AnadirAmigo @cambio="amigosCambiados" />
+        </header>
 
-        <Carga :tareas="[cargarCatalogo, cargarEntreno, cargarProgreso]">
+        <Carga :tareas="[cargarCatalogo, cargarEntreno, cargarAmigos, cargarProgreso]">
+            <Solicitudes @cambio="amigosCambiados" />
+
+            <FichasAmigos />
+            <section v-if="!amigos.lista.length && !amigos.recibidas.length && !amigos.enviadas.length" class="tarjeta">
+                <p class="texto">Aún no tienes a nadie con quien picarte. Añade a un amigo con su email y comparad fuerza y racha.</p>
+            </section>
+
             <section v-if="!progreso.ejercicios.length" class="tarjeta">
                 <p class="texto">Aquí verás tu racha, tu fuerza por zonas y cómo evoluciona cada ejercicio. Apunta tu primer entreno para empezar.</p>
                 <RouterLink to="/" class="boton">Ir a hoy</RouterLink>
@@ -82,64 +89,37 @@ function formato(valor) {
 
             <template v-else>
                 <section class="tarjeta racha">
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3 0-5 0-8z" />
-                    </svg>
+                    <Llama :tamano="34" />
                     <p class="numero">{{ racha }}</p>
                     <p class="ayuda">
                         {{ racha === 1 ? 'entreno' : 'entrenos seguidos' }} sin saltarte un día de tu rutina
                     </p>
                 </section>
 
-                <section class="tarjeta">
-                    <h2 class="rotulo">Fuerza por zonas</h2>
-
-                    <template v-if="!progreso.peso">
-                        <p class="texto">Se calcula según lo que pesas. Pon tu peso en el perfil para verlo.</p>
-                        <RouterLink to="/perfil" class="boton secundario">Ir al perfil</RouterLink>
-                    </template>
-
-                    <p v-else-if="!conDatos" class="texto">
-                        Aún no hay datos. Cuentan ejercicios con pesas, como press banca, remo, sentadilla o curl, y las dominadas y los fondos.
-                    </p>
-
-                    <template v-else>
-                        <Hexagono :zonas="progreso.zonas" />
-                        <ul>
-                            <li v-for="zona in progreso.zonas" :key="zona.zona">
-                                <span class="zona">
-                                    {{ zona.zona }}
-                                    <span class="ayuda">
-                                        <template v-if="zona.rm">{{ buscarEjercicio(zona.ejercicio_id).nombre }} · RM {{ kilos(zona.rm) }}</template>
-                                        <template v-else>Sin datos</template>
-                                    </span>
-                                </span>
-                                <span v-if="zona.rm" class="porcentaje">{{ zona.porcentaje }} %</span>
-                            </li>
-                        </ul>
-                        <p class="ayuda">
-                            Tu mejor ejercicio de cada zona en los últimos 3 meses. El 100 % es el nivel avanzado para tu peso.
-                        </p>
-                    </template>
-                </section>
+                <FuerzaZonas :peso="progreso.peso" :zonas="progreso.zonas" @cambio="amigosCambiados" />
 
                 <section class="tarjeta">
-                    <h2 class="rotulo">{{ medida }}</h2>
+                    <h2 class="rotulo">{{ puntos.length ? medida : 'Ejercicio' }}</h2>
                     <select v-model="elegido" aria-label="Ejercicio de la gráfica">
                         <option v-for="ejercicio in opciones" :key="ejercicio.id" :value="ejercicio.id">{{ ejercicio.nombre }}</option>
                     </select>
 
                     <p v-if="fallo" class="error" role="alert">No se ha podido cargar la gráfica. Revisa la conexión.</p>
-                    <GraficaLinea
-                        v-else-if="puntos.length"
-                        :key="elegido"
-                        :puntos="puntos"
-                        :formato="formato"
-                        :titulo="`${buscarEjercicio(elegido).nombre}, ${medida.toLowerCase()}`"
-                    />
-                    <p v-if="conRm" class="ayuda">
-                        El RM es el peso que podrías levantar una sola vez. Se calcula con tus series y acierta más con 10 repeticiones o menos.
-                    </p>
+                    <div v-else-if="puntos.length" class="grafica" :class="{ cargando }">
+                        <GraficaLinea
+                            :key="elegido"
+                            :puntos="puntos"
+                            :formato="formato"
+                            :titulo="`${buscarEjercicio(elegido).nombre}, ${medida.toLowerCase()}`"
+                        />
+                        <p v-if="conRm" class="ayuda">
+                            El RM es el peso que podrías levantar una sola vez. Se calcula con tus series y acierta más con 10 repeticiones o menos.
+                        </p>
+                    </div>
+                    <p v-else-if="!cargando" class="ayuda">Tú todavía no lo has hecho.</p>
+
+                    <!-- Con otra lista de amigos cambia la key, y Vue lo crea de nuevo: así se vuelve a pedir -->
+                    <Ranking v-if="amigos.lista.length" :key="amigos.lista.map(({ id }) => id).join()" :ejercicio-id="elegido" />
                 </section>
             </template>
         </Carga>
@@ -147,7 +127,10 @@ function formato(valor) {
 </template>
 
 <style scoped>
-h1 {
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     min-height: 48px;
 }
 
@@ -163,11 +146,6 @@ h1 {
     gap: 12px;
 }
 
-.racha svg {
-    flex: none;
-    color: var(--acento);
-}
-
 .numero {
     font-family: var(--fuente-titulos);
     font-size: 44px;
@@ -175,30 +153,14 @@ h1 {
     line-height: 1;
 }
 
-li {
+.grafica {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 8px 0;
-    border-bottom: 1px solid #222226;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.zona {
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.zona .ayuda {
-    display: block;
-    font-weight: 400;
-}
-
-.porcentaje {
-    flex: none;
-    font-family: var(--fuente-titulos);
-    font-size: 22px;
-    font-weight: 700;
+.cargando {
+    opacity: 0.5;
 }
 
 select {

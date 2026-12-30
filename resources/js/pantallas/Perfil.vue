@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 import { aplicarAcento, guardarPerfil, iniciales, logout, sesion } from '../sesion';
+import { TARJETAS } from '../tarjetas';
 
 // Los mismos siete colores que acepta PerfilController
 const COLORES = [
@@ -108,6 +109,16 @@ async function salir() {
             </div>
         </section>
 
+        <RouterLink to="/tarjetas" class="tarjeta enlace">
+            <span>
+                <span class="nombre">Mi tarjeta del ranking</span>
+                <span class="ayuda">{{ TARJETAS[sesion.usuario?.tarjeta]?.nombre }}</span>
+            </span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" />
+            </svg>
+        </RouterLink>
+
         <form @submit.prevent="guardar">
             <section class="tarjeta">
                 <h2 class="rotulo">Mis datos</h2>
@@ -187,6 +198,16 @@ async function salir() {
 </template>
 
 <style scoped>
+.enlace {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.enlace .ayuda {
+    display: block;
+}
+
 form {
     display: flex;
     flex-direction: column;

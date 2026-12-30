@@ -4,6 +4,9 @@ import { computed } from 'vue';
 const props = defineProps({
     // Seis elementos: { zona: 'Pecho', porcentaje: 78 }
     zonas: { type: Array, required: true },
+    // Las del amigo con el que te comparas, si lo hay
+    rival: { type: Array, default: null },
+    nombreRival: { type: String, default: '' },
 });
 
 const CENTRO = 150;
@@ -30,7 +33,11 @@ function poligono(distancias) {
 const ANILLOS = [0.25, 0.5, 0.75, 1].map((distancia) => poligono(Array(6).fill(distancia)));
 
 // Por encima de 100 se queda en el borde: el número exacto está en la lista de debajo
-const fuerza = computed(() => props.zonas.map(({ porcentaje }) => Math.min(porcentaje, 100) / 100));
+function distanciasDe(zonas) {
+    return zonas.map(({ porcentaje }) => Math.min(porcentaje, 100) / 100);
+}
+
+const fuerza = computed(() => distanciasDe(props.zonas));
 
 const nombres = computed(() =>
     props.zonas.map(({ zona }, posicion) => {
@@ -41,16 +48,25 @@ const nombres = computed(() =>
     }),
 );
 
-const resumen = computed(() => props.zonas.map(({ zona, porcentaje }) => `${zona} ${porcentaje} %`).join(', '));
+function enPalabras(zonas) {
+    return zonas.map(({ zona, porcentaje }) => `${zona} ${porcentaje} %`).join(', ');
+}
+
+const resumen = computed(() =>
+    props.rival
+        ? `Fuerza por zonas. Tú: ${enPalabras(props.zonas)}. ${props.nombreRival}: ${enPalabras(props.rival)}`
+        : `Fuerza por zonas: ${enPalabras(props.zonas)}`,
+);
 </script>
 
 <template>
-    <svg viewBox="-20 22 340 256" role="img" :aria-label="`Fuerza por zonas: ${resumen}`">
+    <svg viewBox="-20 22 340 256" role="img" :aria-label="resumen">
         <g class="rejilla">
             <polygon v-for="anillo in ANILLOS" :key="anillo" :points="anillo" />
             <line v-for="posicion in 6" :key="posicion" :x1="CENTRO" :y1="CENTRO" :x2="punto(posicion - 1, 1).x" :y2="punto(posicion - 1, 1).y" />
         </g>
 
+        <polygon v-if="rival" class="rival" :points="poligono(distanciasDe(rival))" />
         <polygon class="fuerza" :points="poligono(fuerza)" />
         <circle
             v-for="(distancia, posicion) in fuerza"
@@ -84,6 +100,14 @@ svg {
     fill: color-mix(in srgb, var(--acento) 28%, transparent);
     stroke: var(--acento);
     stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.rival {
+    fill: rgb(245 245 242 / 10%);
+    stroke: #f5f5f2;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
     stroke-linejoin: round;
 }
 

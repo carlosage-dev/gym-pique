@@ -29,5 +29,12 @@ export async function api(metodo, ruta, datos) {
 export function mensajeDe(error) {
     const [primero] = Object.values(error.errores ?? {});
 
-    return primero?.[0] ?? 'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.';
+    if (primero) {
+        return primero[0];
+    }
+
+    // 429 = ha pasado el límite de peticiones por minuto
+    return error.estado === 429
+        ? 'Demasiados intentos. Espera un minuto y prueba otra vez.'
+        : 'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.';
 }

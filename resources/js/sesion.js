@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue';
 import { api } from './api';
+import { inicialesDe } from './nombres';
 
 export const sesion = reactive({
     usuario: null,
@@ -8,16 +9,7 @@ export const sesion = reactive({
 
 export const ACENTO_POR_DEFECTO = '#E4FF1A';
 
-// "Carlos García" -> "CG": primera letra de las dos primeras palabras
-export const iniciales = computed(() =>
-    (sesion.usuario?.name ?? '')
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((palabra) => palabra.charAt(0))
-        .join('')
-        .toUpperCase(),
-);
+export const iniciales = computed(() => inicialesDe(sesion.usuario?.name ?? ''));
 
 // Cambia la variable CSS --acento en toda la página
 export function aplicarAcento(color) {

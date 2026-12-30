@@ -9,11 +9,13 @@ Las webs se consultaron el 30 de diciembre de 2026.
 
 | Qué | De dónde sale | Dónde está en el código |
 |---|---|---|
-| RM estimado | Fórmula de Epley | `ProgresoController`, constante `RM` |
-| Contar 12 repeticiones como máximo | Decisión nuestra, apoyada en estudios | `ProgresoController`, constante `RM` |
+| RM estimado | Fórmula de Epley | `app/Services/Fuerza.php`, constante `RM` |
+| Contar 12 repeticiones como máximo | Decisión nuestra, apoyada en estudios | `app/Services/Fuerza.php`, constante `RM` |
 | Nivel avanzado de cada ejercicio (100 %) | Tablas de Strength Level | `database/catalogo/ejercicios.php`, campo `referencia` |
 | Sugerir subir el peso | Recomendación del ACSM, adaptada | `entreno.js`, `pesoRecomendado` y `salto` |
-| Zonas del hexágono, racha y duración | Decisiones nuestras | `ProgresoController`, `User::racha`, `rutina.js` |
+| Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `User::racha`, `rutina.js` |
+| Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
+| Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `resources/js/tarjetas/` |
 | Técnica de los ejercicios | Sin fuente: redactada para la app | `database/catalogo/ejercicios.php` |
 
 ## 1. RM estimado (repetición máxima)
@@ -129,6 +131,14 @@ Con pesos pequeños la subida pasa del 10 % (de 8 a 9 kg es un 13 %), porque no 
 
 - **Zonas del hexágono.** Espalda junta la alta y la baja. Pierna junta cuádriceps, glúteo y femoral; los gemelos no cuentan. Tampoco antebrazo ni abdomen.
 - **Racha.** Entrenos seguidos sin saltarte un día de tu rutina actual. Los descansos no la cortan; siete días sin entrenar, sí.
+- **«Vas ganando 4 a 2».** Se cuenta en cuántas zonas tiene cada uno el porcentaje más alto. Una zona sin datos vale 0 y los empates no suman a nadie.
+- **Ranking por ejercicio.** La mejor marca de cada uno en 90 días, según el ejercicio:
+  - *Con pesas*: el RM estimado en kilos, sin mirar lo que pesa cada uno.
+  - *Dominadas y fondos*: el RM dividido entre el peso corporal. Con 80 kg de peso y 8 dominadas sin lastre → 80 × (1 + 8/30) = 101,3 kg; 101,3 / 80 = **1,27 veces su peso**. En kilos ganaría casi siempre quien más pesa, porque su cuerpo ya cuenta como carga.
+  - *Si nadie ha usado peso* (flexiones, por ejemplo): las repeticiones de la mejor serie.
+- **Qué ve un amigo de ti.** Tu nombre, tu racha, el porcentaje de cada zona y tu mejor marca en cada ejercicio. Tu peso, tu estatura y tu fecha de nacimiento no se envían. Ojo con el peso: quien haga la cuenta puede calcularlo aproximado, porque ve tus kilos y tu porcentaje (95 kg de RM en press banca y un 70 % en pecho → 95 / (0,70 × 1,55) = 88 kg). El email solo aparece en la solicitud que envías, para que sepan quién eres.
+- **Logros de constancia.** Días desde el primer entreno de la racha actual, sin saltarse ningún día de la rutina: 14 (2 semanas), 28 (4 semanas), 90 (3 meses), 180 (6 meses) y 365 (1 año). Quien empieza un lunes cumple las 2 semanas el lunes 14 días después. Un logro conseguido se guarda y ya no se pierde.
+- **Tarjetas del ranking.** 25 dibujos originales, hechos para la app: no copian personajes, marcas ni personas reales. 14 son gratis, 4 se ganan con 2 semanas, 4 con 4 semanas y las tres últimas con 3 meses, 6 meses y 1 año. El martillo de *Runas* sigue la forma de los amuletos vikingos y las letras son del alfabeto rúnico antiguo; la fórmula de *Molécula* es la de la creatina (C₄H₉N₃O₂).
 - **Entreno en curso.** El de anoche sigue abierto si la última serie es de hace menos de 3 horas.
 - **Duración aproximada del día.** 40 segundos por serie, más los descansos planificados.
 - **Valores al añadir un ejercicio.** 3 series de 10, con 1:30 entre series y 2:00 entre ejercicios.

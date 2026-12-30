@@ -14,7 +14,7 @@ class EntrenoController extends Controller
 {
     // La fecha la manda el móvil, porque el servidor va con otra hora.
     // Se admite un día de diferencia por los husos horarios
-    private const FECHA = ['required', 'date_format:Y-m-d', 'after_or_equal:yesterday', 'before_or_equal:tomorrow'];
+    public const FECHA = ['required', 'date_format:Y-m-d', 'after_or_equal:yesterday', 'before_or_equal:tomorrow'];
 
     private const PESO = ['required', 'numeric', 'decimal:0,2', 'between:0,999'];
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AmigoController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\EntrenoController;
@@ -7,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\ProgresoController;
 use App\Http\Controllers\RutinaController;
+use App\Http\Controllers\TarjetaController;
 
 Route::prefix('api')->group(function () {
     Route::middleware('throttle:acceso')->group(function () {
@@ -31,7 +33,19 @@ Route::prefix('api')->group(function () {
         Route::delete('/series/{id}', [EntrenoController::class, 'borrarSerie'])->whereNumber('id');
         Route::get('/progreso', [ProgresoController::class, 'mostrar']);
         Route::get('/ejercicios/{ejercicio}/progreso', [ProgresoController::class, 'ejercicio'])->whereNumber('ejercicio');
+        Route::get('/ejercicios/{ejercicio}/ranking', [ProgresoController::class, 'ranking'])->whereNumber('ejercicio');
         Route::get('/ejercicios/{ejercicio}/registro', [EntrenoController::class, 'registro'])->whereNumber('ejercicio');
+
+        Route::get('/amigos', [AmigoController::class, 'index']);
+        // Con límite, para que nadie pueda ir probando emails
+        Route::post('/amigos', [AmigoController::class, 'pedir'])->middleware('throttle:10,1');
+        Route::put('/amigos/{otro}', [AmigoController::class, 'aceptar'])->whereNumber('otro');
+        Route::delete('/amigos/{otro}', [AmigoController::class, 'borrar'])->whereNumber('otro');
+        Route::get('/amigos/{otro}/progreso', [AmigoController::class, 'progreso'])->whereNumber('otro');
+
+        Route::get('/tarjetas', [TarjetaController::class, 'index']);
+        Route::put('/tarjeta', [TarjetaController::class, 'elegir']);
+        Route::post('/logros', [TarjetaController::class, 'premiar']);
     });
 });
 
