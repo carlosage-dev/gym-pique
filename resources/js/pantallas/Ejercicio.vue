@@ -1,20 +1,24 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api, mensajeDe } from '../api';
 import { MATERIALES, buscarEjercicio, cargarCatalogo, grupoPrincipal, gruposSecundarios } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
 import Semana from '../componentes/Semana.vue';
 import Silueta from '../componentes/Silueta.vue';
 import Volver from '../componentes/Volver.vue';
-import { entreno, resumenSeries } from '../entreno';
+import { anadirAHoy, cargarEntreno, entreno, estaEnHoy, resumenSeries } from '../entreno';
 import { DIAS, fechaCorta } from '../fechas';
 import { alternarEjercicio, cargarRutina, estaEnDia } from '../rutina';
 
 const ruta = useRoute();
+const router = useRouter();
 
 // El id llega en la dirección como texto; en el catálogo es un número
 const id = Number(ruta.params.id);
+
+// Solo si viene de "Otro ejercicio", en el entreno. Desde el catálogo no sale el botón
+const paraHoy = ruta.query.para === 'hoy';
 
 const registro = ref([]);
 const guardando = ref(false);
@@ -42,6 +46,12 @@ async function cargarRegistro() {
     }
 }
 
+function anadir() {
+    anadirAHoy(id);
+    entreno.abierto = id;
+    router.push('/entreno');
+}
+
 async function alternar(numero) {
     if (guardando.value) {
         return;
@@ -61,7 +71,7 @@ async function alternar(numero) {
 </script>
 
 <template>
-    <div class="pantalla">
+    <div class="pantalla" :class="{ 'con-barra': paraHoy }">
         <header>
             <Volver a="/ejercicios" />
             <div v-if="ejercicio">
@@ -72,7 +82,7 @@ async function alternar(numero) {
             </div>
         </header>
 
-        <Carga :tareas="[cargarRegistro, cargarRutina]">
+        <Carga :tareas="[cargarRegistro, cargarRutina, cargarEntreno]">
             <p v-if="!ejercicio" class="tarjeta">Ese ejercicio no existe.</p>
 
             <template v-else>
@@ -117,7 +127,11 @@ async function alternar(numero) {
                     <p v-else class="ayuda">Aún no lo has hecho. Aquí verás tus últimos cinco días.</p>
                 </section>
 
-                <RouterLink to="/entreno" class="boton" @click="entreno.abierto = id">Apuntar series hoy</RouterLink>
+                <div v-if="paraHoy" class="barra-fija">
+                    <button type="button" class="boton" @click="anadir">
+                        {{ estaEnHoy(id) ? 'Ya está en hoy: ver entreno' : 'Añadir ejercicio a hoy' }}
+                    </button>
+                </div>
             </template>
         </Carga>
     </div>
@@ -128,6 +142,14 @@ header {
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.con-barra {
+    padding-bottom: 72px;
+}
+
+.barra-fija .boton {
+    flex: 1;
 }
 
 h1 {

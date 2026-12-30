@@ -14,6 +14,7 @@ import {
 import Carga from '../componentes/Carga.vue';
 import IconoMaterial from '../componentes/IconoMaterial.vue';
 import Silueta from '../componentes/Silueta.vue';
+import { anadirAHoy, cargarEntreno, estaEnHoy, planDeHoy, quitarDeHoy, sePuedeQuitar } from '../entreno';
 import { DIAS } from '../fechas';
 import { alternarEjercicio, cargarRutina, diaDe, estaEnDia } from '../rutina';
 
@@ -24,9 +25,36 @@ const ZONAS = [
 
 const ruta = useRoute();
 
-// /ejercicios?dia=1 viene de la rutina: cada ejercicio lleva un botón para añadirlo al lunes
-const dia = computed(() => DIAS.find((uno) => uno.numero === Number(ruta.query.dia)));
-const anadidos = computed(() => diaDe(dia.value.numero).ejercicios.length);
+// Adónde se añaden los ejercicios. Sin destino, es el catálogo normal, sin botones de añadir
+const destino = computed(() => {
+    // /ejercicios?para=hoy viene del entreno
+    if (ruta.query.para === 'hoy') {
+        return {
+            nombre: 'Hoy',
+            volver: '/entreno',
+            total: planDeHoy().length,
+            tiene: estaEnHoy,
+            // Los de la rutina y los que ya tienen series no se quitan desde aquí
+            fijo: (id) => estaEnHoy(id) && !sePuedeQuitar(id),
+            alternar: (id) => (estaEnHoy(id) ? quitarDeHoy(id) : anadirAHoy(id)),
+        };
+    }
+
+    // /ejercicios?dia=1 viene de la rutina del lunes
+    const dia = DIAS.find((uno) => uno.numero === Number(ruta.query.dia));
+
+    return (
+        dia && {
+            nombre: dia.nombre,
+            volver: '/rutina',
+            total: diaDe(dia.numero).ejercicios.length,
+            tiene: (id) => estaEnDia(dia.numero, id),
+            fijo: () => false,
+            alternar: (id) => alternarEjercicio(dia.numero, id),
+        }
+    );
+});
+
 const guardando = ref(false);
 const error = ref('');
 
@@ -69,7 +97,7 @@ async function alternar(ejercicio) {
     guardando.value = true;
 
     try {
-        await alternarEjercicio(dia.value.numero, ejercicio.id);
+        await destino.value.alternar(ejercicio.id);
     } catch (fallo) {
         error.value = mensajeDe(fallo);
     } finally {
@@ -90,7 +118,7 @@ async function alternarBuscador() {
 </script>
 
 <template>
-    <div class="pantalla" :class="{ anadiendo: dia }">
+    <div class="pantalla" :class="{ anadiendo: destino }">
         <header>
             <h1>Ejercicios</h1>
             <button
@@ -116,7 +144,7 @@ async function alternarBuscador() {
             aria-label="Nombre o músculo"
         >
 
-        <Carga :tareas="[cargarCatalogo, cargarRutina]">
+        <Carga :tareas="[cargarCatalogo, cargarRutina, cargarEntreno]">
             <template v-if="!hayTexto">
                 <div class="zonas" role="group" aria-label="Tren">
                     <button
@@ -170,7 +198,7 @@ async function alternarBuscador() {
 
             <ul v-if="resultados.length">
                 <li v-for="ejercicio in resultados" :key="ejercicio.id">
-                    <RouterLink :to="`/ejercicios/${ejercicio.id}`">
+                    <RouterLink :to="{ path: `/ejercicios/${ejercicio.id}`, query: ruta.query }">
                         <IconoMaterial :material="ejercicio.material" />
                         <span class="texto">
                             <span class="nombre">{{ ejercicio.nombre }}</span>
@@ -179,21 +207,21 @@ async function alternarBuscador() {
                                 {{ MATERIALES[ejercicio.material].nombre }}
                             </span>
                         </span>
-                        <svg v-if="!dia" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                        <svg v-if="!destino" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                             <path d="M9 6l6 6-6 6" />
                         </svg>
                     </RouterLink>
                     <button
-                        v-if="dia"
+                        v-if="destino"
                         type="button"
-                        :class="{ elegido: estaEnDia(dia.numero, ejercicio.id) }"
-                        :aria-pressed="estaEnDia(dia.numero, ejercicio.id)"
-                        :aria-label="`${ejercicio.nombre} el ${dia.nombre.toLowerCase()}`"
-                        :disabled="guardando"
+                        :class="{ elegido: destino.tiene(ejercicio.id) }"
+                        :aria-pressed="destino.tiene(ejercicio.id)"
+                        :aria-label="`Añadir ${ejercicio.nombre} a ${destino.nombre.toLowerCase()}`"
+                        :disabled="guardando || destino.fijo(ejercicio.id)"
                         @click="alternar(ejercicio)"
                     >
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true">
-                            <path :d="estaEnDia(dia.numero, ejercicio.id) ? 'M5 12l5 5 9-10' : 'M12 5v14M5 12h14'" />
+                            <path :d="destino.tiene(ejercicio.id) ? 'M5 12l5 5 9-10' : 'M12 5v14M5 12h14'" />
                         </svg>
                     </button>
                 </li>
@@ -203,13 +231,13 @@ async function alternarBuscador() {
                 {{ hayTexto ? 'No hay ningún ejercicio con ese nombre.' : 'Este grupo no tiene ejercicios con ese material.' }}
             </p>
 
-            <div v-if="dia" class="barra-fija">
+            <div v-if="destino" class="barra-fija">
                 <p>
-                    <strong>{{ dia.nombre }}</strong>
+                    <strong>{{ destino.nombre }}</strong>
                     <span v-if="error" class="error" role="alert">{{ error }}</span>
-                    <span v-else class="ayuda">{{ anadidos }} {{ anadidos === 1 ? 'ejercicio' : 'ejercicios' }}</span>
+                    <span v-else class="ayuda">{{ destino.total }} {{ destino.total === 1 ? 'ejercicio' : 'ejercicios' }}</span>
                 </p>
-                <RouterLink to="/rutina" class="boton">Listo</RouterLink>
+                <RouterLink :to="destino.volver" class="boton">Listo</RouterLink>
             </div>
         </Carga>
     </div>
@@ -361,6 +389,10 @@ li .elegido {
 
 li .elegido svg {
     color: #0b0b0c;
+}
+
+li button:disabled.elegido {
+    opacity: 0.45;
 }
 
 /* Hueco para que la barra de abajo no tape el último ejercicio */

@@ -35,6 +35,8 @@ return [
         'password' => 'la contraseña',
         'peso_kg' => 'el peso',
         'repeticiones' => 'las repeticiones',
+        'series.*.peso_kg' => 'el peso',
+        'series.*.repeticiones' => 'las repeticiones',
         'ejercicios.*.series_objetivo' => 'las series',
         'ejercicios.*.repeticiones_objetivo' => 'las repeticiones',
         'ejercicios.*.peso_objetivo' => 'el peso',

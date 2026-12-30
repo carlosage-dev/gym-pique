@@ -22,8 +22,15 @@ const pestanaActiva = ref('/ejercicios');
 watch(
     () => rutaActual.fullPath,
     () => {
-        // Con ?dia= está eligiendo ejercicios para su rutina
-        const pestana = rutaActual.query.dia ? '/rutina' : (rutaActual.meta.pestana ?? rutaActual.path);
+        const { dia, para } = rutaActual.query;
+        let pestana = rutaActual.meta.pestana ?? rutaActual.path;
+
+        // Está eligiendo ejercicios para su rutina (?dia=1) o para el entreno de hoy (?para=hoy)
+        if (dia) {
+            pestana = '/rutina';
+        } else if (para === 'hoy') {
+            pestana = '/';
+        }
 
         if (pestana !== 'anterior') {
             pestanaActiva.value = pestana;

@@ -1,14 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { mensajeDe } from '../api';
 import { buscarEjercicio, cargarCatalogo } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
+import Circulo from '../componentes/Circulo.vue';
 import SubirPeso from '../componentes/SubirPeso.vue';
 import {
     cargarEntreno,
     diaDeHoy,
     entreno,
     estaHecho,
+    estaTerminado,
     kilos,
     pesoDe,
     pesoRecomendado,
@@ -21,6 +24,7 @@ import { DIAS, fechaDeHoy } from '../fechas';
 import { cargarRutina, diaDe, planificarPeso, rutina, tituloDia } from '../rutina';
 import { iniciales } from '../sesion';
 
+const router = useRouter();
 const error = ref('');
 
 const dia = computed(() => diaDeHoy());
@@ -33,7 +37,7 @@ const titulo = computed(() => (diaDe(dia.value).ejercicios.length ? tituloDia(di
 const vieneDeAyer = computed(() => entreno.fecha !== null && entreno.fecha !== fechaDeHoy());
 
 const textoBoton = computed(() => {
-    if (entreno.terminado || hechos.value === plan.value.length) {
+    if (estaTerminado() || hechos.value === plan.value.length) {
         return 'Ver entreno';
     }
 
@@ -61,6 +65,18 @@ async function intentar(accion) {
     }
 }
 
+function abrir(uno) {
+    entreno.abierto = uno.ejercicio_id;
+    router.push('/entreno');
+}
+
+// Si con ese ya están todos, el entreno se da por terminado
+function marcado() {
+    if (plan.value.every(estaHecho)) {
+        intentar(terminarEntreno);
+    }
+}
+
 function terminarElDeAyer() {
     intentar(async () => {
         await terminarEntreno();
@@ -85,19 +101,21 @@ function terminarElDeAyer() {
             <section v-if="plan.length" class="tarjeta">
                 <div class="cabecera">
                     <span class="rotulo">{{ vieneDeAyer ? 'En curso' : 'Hoy' }} · {{ nombreDia }}</span>
-                    <span class="ayuda">{{ entreno.terminado ? 'Terminado · ' : '' }}{{ hechos }}/{{ plan.length }} hechos</span>
+                    <span class="ayuda">{{ estaTerminado() ? 'Terminado · ' : '' }}{{ hechos }}/{{ plan.length }} hechos</span>
                 </div>
                 <h1>{{ titulo }}</h1>
                 <div class="barra"><span :style="{ width: `${(hechos / plan.length) * 100}%` }" /></div>
 
                 <ul>
                     <li v-for="uno in plan" :key="uno.ejercicio_id" :class="{ hecho: estaHecho(uno) }">
+                        <Circulo
+                            :plan="uno"
+                            :nombre="buscarEjercicio(uno.ejercicio_id).nombre"
+                            @hecho="marcado"
+                            @abrir="abrir(uno)"
+                            @error="(mensaje) => (error = mensaje)"
+                        />
                         <RouterLink to="/entreno" @click="entreno.abierto = uno.ejercicio_id">
-                            <span class="circulo" aria-hidden="true">
-                                <svg v-if="estaHecho(uno)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                                    <path d="M5 12l5 5 9-10" />
-                                </svg>
-                            </span>
                             <span class="nombre">{{ buscarEjercicio(uno.ejercicio_id).nombre }}</span>
                             <span class="ayuda">{{ detalle(uno) }}</span>
                         </RouterLink>
@@ -116,7 +134,7 @@ function terminarElDeAyer() {
                 <span class="rotulo">Hoy · {{ nombreDia }}</span>
                 <h1>Descanso</h1>
                 <p class="texto">El músculo crece cuando descansa. Si te apetece entrenar, elige un ejercicio.</p>
-                <RouterLink to="/ejercicios" class="boton secundario">Entrenar por libre</RouterLink>
+                <RouterLink to="/ejercicios?para=hoy" class="boton secundario">Entrenar por libre</RouterLink>
             </section>
 
             <section v-else class="tarjeta">
@@ -167,7 +185,7 @@ h1 {
 li {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 4px;
     border-bottom: 1px solid #222226;
 }
 
@@ -181,27 +199,10 @@ li a {
     padding: 6px 0;
 }
 
-.circulo {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: 2px solid #3a3a40;
-    border-radius: 50%;
-}
-
 .nombre {
     flex: 1;
     font-size: 14px;
     font-weight: 600;
-}
-
-.hecho .circulo {
-    border-color: var(--acento);
-    background: var(--acento);
-    color: #0b0b0c;
 }
 
 .hecho .nombre {

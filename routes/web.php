@@ -25,6 +25,8 @@ Route::prefix('api')->group(function () {
         Route::get('/entreno', [EntrenoController::class, 'mostrar']);
         Route::post('/entreno/terminar', [EntrenoController::class, 'terminar']);
         Route::post('/series', [EntrenoController::class, 'guardarSerie']);
+        Route::post('/series/varias', [EntrenoController::class, 'guardarVarias']);
+        Route::delete('/series/varias', [EntrenoController::class, 'borrarVarias']);
         Route::delete('/series/{id}', [EntrenoController::class, 'borrarSerie'])->whereNumber('id');
         Route::get('/ejercicios/{ejercicio}/registro', [EntrenoController::class, 'registro'])->whereNumber('ejercicio');
     });

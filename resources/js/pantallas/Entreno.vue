@@ -12,6 +12,7 @@ import {
     empezarDescanso,
     entreno,
     estaHecho,
+    estaTerminado,
     kilos,
     planDeHoy,
     terminarEntreno,
@@ -21,8 +22,7 @@ import { cargarRutina, diaDe, tituloDia } from '../rutina';
 const router = useRouter();
 const error = ref('');
 
-// Con entreno.abierto entra también un ejercicio que hoy no toca, elegido desde su ficha
-const plan = computed(() => planDeHoy(entreno.abierto));
+const plan = computed(() => planDeHoy());
 const hechos = computed(() => plan.value.filter(estaHecho).length);
 const volumen = computed(() => entreno.series.reduce((total, serie) => total + serie.peso_kg * serie.repeticiones, 0));
 const titulo = computed(() => (diaDe(diaDeHoy()).ejercicios.length ? tituloDia(diaDeHoy()) : 'Entreno libre'));
@@ -62,6 +62,15 @@ async function serieHecha(actual) {
     // Se espera a que se despliegue para llevarlo al centro de la pantalla
     await nextTick();
     document.getElementById(`ejercicio-${siguiente.ejercicio_id}`)?.scrollIntoView({ block: 'center' });
+}
+
+// Con el círculo no se despliega nada nuevo, salvo que tuviera abierto ese mismo ejercicio
+function marcado(actual) {
+    if (abierto.value === actual.ejercicio_id || plan.value.every(estaHecho)) {
+        serieHecha(actual);
+    } else {
+        empezarDescanso('Entre ejercicios', diaDe(diaDeHoy()).descanso_ejercicios);
+    }
 }
 
 async function terminar() {
@@ -112,13 +121,14 @@ async function terminarYSalir() {
                 :abierto="uno.ejercicio_id === abierto"
                 @abrir="abrir(uno.ejercicio_id)"
                 @hecha="serieHecha(uno)"
+                @marcado="marcado(uno)"
             />
 
             <p v-if="plan.length && hechos === plan.length" class="fin" role="status">¡Entreno completado!</p>
-            <p v-if="!plan.length" class="tarjeta">Hoy no te toca nada. Elige un ejercicio y entrena por libre.</p>
+            <p v-if="!plan.length" class="tarjeta">Hoy no te toca nada. Añade un ejercicio y entrena por libre.</p>
 
-            <RouterLink to="/ejercicios" class="boton secundario">Otro ejercicio</RouterLink>
-            <button v-if="entreno.series.length && !entreno.terminado" type="button" class="boton secundario" @click="terminarYSalir">
+            <RouterLink to="/ejercicios?para=hoy" class="boton secundario">Otro ejercicio</RouterLink>
+            <button v-if="entreno.series.length && !estaTerminado()" type="button" class="boton secundario" @click="terminarYSalir">
                 Terminar entreno
             </button>
             <p v-if="error" class="error" role="alert">{{ error }}</p>

@@ -18,9 +18,13 @@ function estadoInicial() {
         anteriores: {},
         // El ejercicio desplegado en la pantalla Entreno (undefined = aún no ha elegido)
         abierto: undefined,
+        // Ejercicio que ha querido marcar como hecho sin decir el peso
+        faltaPeso: null,
         // Lo que cambia sobre la marcha, solo para este entreno:
-        // { id del ejercicio: { series_objetivo: 2, descanso_objetivo: 60 } }
+        // { id del ejercicio: { series_objetivo: 2, descanso_objetivo: 60, marcadas: [...] } }
         ajustes: {},
+        // Ejercicios que ha añadido hoy y que no están en su rutina
+        anadidos: [],
         // La cuenta atrás: qué descanso es, cuándo acaba y cuánto dura, en milisegundos
         descanso: { titulo: '', fin: null, duracion: 0 },
     };
@@ -28,11 +32,11 @@ function estadoInicial() {
 
 export const entreno = reactive(estadoInicial());
 
-// Los ajustes se guardan en el navegador, para no perderlos al recargar la página
+// Los cambios de hoy se guardan en el navegador, para no perderlos al recargar la página
 watch(
-    () => entreno.ajustes,
-    (ajustes) => {
-        const datos = { usuario: sesion.usuario?.id, fecha: entreno.fecha, ajustes };
+    () => [entreno.ajustes, entreno.anadidos],
+    ([ajustes, anadidos]) => {
+        const datos = { usuario: sesion.usuario?.id, fecha: entreno.fecha, ajustes, anadidos };
 
         try {
             localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(datos));
@@ -44,13 +48,19 @@ watch(
 );
 
 // Solo valen si son del mismo usuario y del mismo entreno
-function ajustesGuardados(fecha) {
+function cambiosGuardados(fecha) {
+    const nada = { ajustes: {}, anadidos: [] };
+
     try {
         const datos = JSON.parse(localStorage.getItem(CLAVE_AJUSTES));
 
-        return datos?.usuario === sesion.usuario?.id && datos?.fecha === fecha ? datos.ajustes : {};
+        if (datos?.usuario !== sesion.usuario?.id || datos?.fecha !== fecha) {
+            return nada;
+        }
+
+        return { ajustes: datos.ajustes, anadidos: datos.anadidos ?? [] };
     } catch {
-        return {};
+        return nada;
     }
 }
 
@@ -74,7 +84,7 @@ export async function cargarEntreno() {
     }
 
     if (entreno.fecha === null) {
-        entreno.ajustes = ajustesGuardados(datos.fecha);
+        Object.assign(entreno, cambiosGuardados(datos.fecha));
     }
 
     Object.assign(entreno, datos);
@@ -102,7 +112,50 @@ export async function guardarSerie(datos) {
 export async function borrarSerie(id) {
     await api('DELETE', `/series/${id}`);
 
+    const { ejercicio_id } = entreno.series.find((serie) => serie.id === id);
+    const marcadas = entreno.ajustes[ejercicio_id]?.marcadas ?? [];
+
     entreno.series = entreno.series.filter((serie) => serie.id !== id);
+    ajustar(ejercicio_id, { marcadas: marcadas.filter((marcada) => marcada !== id) });
+}
+
+// Las series que faltan para completar el ejercicio, con el peso y las repeticiones previstos.
+// La primera puede venir escrita en los contadores
+export function seriesQueFaltan(plan, escrito = null) {
+    const hechas = seriesDeHoy(plan.ejercicio_id);
+    const faltan = [];
+
+    for (let numero = hechas.length; numero < plan.series_objetivo; numero++) {
+        const previa = faltan.at(-1) ?? hechas.at(-1);
+        const { peso_kg, repeticiones } = (faltan.length === 0 && escrito) || propuesta(plan, numero, previa);
+
+        faltan.push({ peso_kg, repeticiones });
+    }
+
+    return faltan;
+}
+
+export async function marcarHecho(plan, series) {
+    const guardadas = await api('POST', '/series/varias', {
+        fecha: entreno.fecha,
+        ejercicio_id: plan.ejercicio_id,
+        series,
+    });
+
+    entreno.series.push(...guardadas);
+    entreno.terminado = false;
+    // Se apunta cuáles ha puesto el círculo, para poder deshacerlo sin tocar las demás
+    ajustar(plan.ejercicio_id, {
+        marcadas: [...(plan.marcadas ?? []), ...guardadas.map((serie) => serie.id)],
+    });
+}
+
+export async function desmarcarHecho(plan) {
+    await api('DELETE', '/series/varias', { ids: plan.marcadas });
+
+    entreno.series = entreno.series.filter((serie) => !plan.marcadas.includes(serie.id));
+    entreno.terminado = false;
+    ajustar(plan.ejercicio_id, { marcadas: [] });
 }
 
 export function empezarDescanso(titulo, segundos) {
@@ -128,10 +181,10 @@ export function diaDeHoy() {
     return diaDeLaSemana(entreno.fecha ?? fechaDeHoy());
 }
 
-// Lo que toca hoy según la rutina, más lo que se haya hecho por libre
-export function planDeHoy(extra = null) {
+// Lo que toca hoy según la rutina, más lo que haya añadido o hecho por libre
+export function planDeHoy() {
     const plan = [...diaDe(diaDeHoy()).ejercicios];
-    const otros = [...entreno.series.map((serie) => serie.ejercicio_id), extra];
+    const otros = [...entreno.series.map((serie) => serie.ejercicio_id), ...entreno.anadidos];
 
     for (const id of otros) {
         if (buscarEjercicio(id) && !plan.some((uno) => uno.ejercicio_id === id)) {
@@ -143,8 +196,61 @@ export function planDeHoy(extra = null) {
     return plan.map((uno) => ({ ...uno, ...entreno.ajustes[uno.ejercicio_id] }));
 }
 
+export function estaEnHoy(ejercicioId) {
+    return planDeHoy().some((plan) => plan.ejercicio_id === ejercicioId);
+}
+
+// Se puede quitar lo añadido hoy mientras no tenga series apuntadas
+export function sePuedeQuitar(ejercicioId) {
+    return entreno.anadidos.includes(ejercicioId) && seriesDeHoy(ejercicioId).length === 0;
+}
+
+export function anadirAHoy(ejercicioId) {
+    if (!estaEnHoy(ejercicioId)) {
+        entreno.anadidos.push(ejercicioId);
+    }
+}
+
+export function quitarDeHoy(ejercicioId) {
+    entreno.anadidos = entreno.anadidos.filter((id) => id !== ejercicioId);
+}
+
 export function estaHecho(plan) {
     return seriesDeHoy(plan.ejercicio_id).length >= plan.series_objetivo;
+}
+
+// Lo ha dado por acabado y no ha añadido nada después
+export function estaTerminado() {
+    return entreno.terminado && !entreno.anadidos.some(sePuedeQuitar);
+}
+
+// Lo previsto para una serie: lo planificado en la rutina o, si no hay peso, lo de la última vez.
+// Un peso '' significa que no se sabe
+function previsto(plan, numero) {
+    const { ejercicio_id, peso_objetivo, repeticiones_objetivo } = plan;
+
+    if (peso_objetivo !== null) {
+        return { peso_kg: peso_objetivo, repeticiones: repeticiones_objetivo };
+    }
+
+    return (
+        seriesAnteriores(ejercicio_id)[numero] ?? {
+            peso_kg: buscarEjercicio(ejercicio_id).material === 'sin_maquina' ? 0 : '',
+            repeticiones: repeticiones_objetivo,
+        }
+    );
+}
+
+// Con qué se rellena una serie, sabiendo cuál ha sido la anterior de hoy
+export function propuesta(plan, numero, previa) {
+    const siguiente = previsto(plan, numero);
+
+    // Si en la anterior cambió el peso previsto, se sigue con el nuevo
+    if (previa && (siguiente.peso_kg === '' || previa.peso_kg !== previsto(plan, numero - 1).peso_kg)) {
+        return previa;
+    }
+
+    return siguiente;
 }
 
 // El planificado o, si no hay, el máximo de la última vez. 0 = sin peso

@@ -11,11 +11,15 @@ import {
     guardarSerie,
     kilos,
     pesoRecomendado,
+    propuesta,
+    quitarDeHoy,
     resumenSeries,
+    sePuedeQuitar,
     seriesAnteriores,
     seriesDeHoy,
 } from '../entreno';
 import { estaEnDia, planificarPeso } from '../rutina';
+import Circulo from './Circulo.vue';
 import Contador from './Contador.vue';
 import SubirPeso from './SubirPeso.vue';
 
@@ -24,7 +28,8 @@ const props = defineProps({
     abierto: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['abrir', 'hecha']);
+// hecha: ha apuntado una serie. marcado: ha pulsado el círculo
+const emit = defineEmits(['abrir', 'hecha', 'marcado']);
 
 const ejercicio = computed(() => buscarEjercicio(props.plan.ejercicio_id));
 const hechas = computed(() => seriesDeHoy(props.plan.ejercicio_id));
@@ -36,41 +41,11 @@ const nueva = reactive({ peso_kg: '', repeticiones: '' });
 const guardando = ref(false);
 const error = ref('');
 
-// Lo previsto para cada serie: lo planificado en la rutina o, si no hay peso, lo de la última vez
-function previsto(numero) {
-    const { peso_objetivo, repeticiones_objetivo } = props.plan;
-
-    if (peso_objetivo !== null) {
-        return { peso_kg: peso_objetivo, repeticiones: repeticiones_objetivo };
-    }
-
-    return (
-        anteriores.value[numero] ?? {
-            peso_kg: ejercicio.value.material === 'sin_maquina' ? 0 : '',
-            repeticiones: repeticiones_objetivo,
-        }
-    );
-}
-
-// Con qué se rellena la siguiente serie
-function propuesta() {
-    const numero = hechas.value.length;
-    const previa = hechas.value[numero - 1];
-    const siguiente = previsto(numero);
-
-    // Si en la serie anterior cambió el peso previsto, se sigue con el nuevo
-    if (previa && (siguiente.peso_kg === '' || previa.peso_kg !== previsto(numero - 1).peso_kg)) {
-        return previa;
-    }
-
-    return siguiente;
-}
-
 // Cada vez que se guarda o se borra una serie, o cambia el peso planificado, se prepara la siguiente
 watch(
     () => [hechas.value.length, props.plan.peso_objetivo],
     () => {
-        const { peso_kg, repeticiones } = propuesta();
+        const { peso_kg, repeticiones } = propuesta(props.plan, hechas.value.length, hechas.value.at(-1));
 
         Object.assign(nueva, { peso_kg, repeticiones });
     },
@@ -124,17 +99,22 @@ function guardar() {
 <template>
     <section class="tarjeta" :class="{ hecho }">
         <div class="cabecera">
+            <Circulo
+                :plan="plan"
+                :nombre="ejercicio.nombre"
+                :escrito="nueva"
+                @hecho="emit('marcado')"
+                @abrir="abierto || emit('abrir')"
+                @error="(mensaje) => (error = mensaje)"
+            />
             <button type="button" class="titulo" :aria-expanded="abierto" @click="emit('abrir')">
-                <span class="marca" aria-hidden="true">
-                    <svg v-if="hecho" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                        <path d="M5 12l5 5 9-10" />
-                    </svg>
-                </span>
                 <span class="nombre">{{ ejercicio.nombre }}</span>
                 <span class="ayuda">{{ hechas.length }}/{{ plan.series_objetivo }} series</span>
             </button>
             <SubirPeso v-if="recomendado" :peso="recomendado" :al-subir="subirPeso" />
         </div>
+
+        <p v-if="error && !abierto" class="error" role="alert">{{ error }}</p>
 
         <template v-if="abierto">
             <p class="ayuda">
@@ -171,11 +151,24 @@ function guardar() {
                     <Contador v-model="series" etiqueta="Series de hoy" solo-botones :min="Math.max(1, hechas.length)" :max="20" />
                     <Contador v-model="descanso" etiqueta="Descanso entre series" tiempo :paso="15" :max="600" />
                 </div>
+                <p v-if="entreno.faltaPeso === plan.ejercicio_id && nueva.peso_kg === ''" class="error" role="alert">
+                    Pon el peso que has usado y vuelve a pulsar el círculo.
+                </p>
                 <p v-if="error" class="error" role="alert">{{ error }}</p>
                 <button class="boton" :class="{ secundario: hecho }" :disabled="guardando">
                     {{ hecho ? 'Añadir otra serie' : `Serie ${hechas.length + 1} hecha` }}
                 </button>
-                <RouterLink :to="`/ejercicios/${plan.ejercicio_id}`" class="tecnica">Técnica y vídeo</RouterLink>
+                <div class="contadores">
+                    <RouterLink :to="`/ejercicios/${plan.ejercicio_id}`" class="tecnica">Técnica y vídeo</RouterLink>
+                    <button
+                        v-if="sePuedeQuitar(plan.ejercicio_id)"
+                        type="button"
+                        class="tecnica"
+                        @click="quitarDeHoy(plan.ejercicio_id)"
+                    >
+                        Quitar de hoy
+                    </button>
+                </div>
             </form>
         </template>
     </section>
@@ -185,7 +178,8 @@ function guardar() {
 .cabecera {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 4px;
+    margin: -8px 0;
 }
 
 .titulo {
@@ -194,26 +188,9 @@ function guardar() {
     align-items: center;
     gap: 12px;
     min-width: 0;
-    min-height: 28px;
+    min-height: 44px;
     text-align: left;
     cursor: pointer;
-}
-
-.marca {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: 2px solid #3a3a40;
-    border-radius: 50%;
-}
-
-.hecho .marca {
-    border-color: var(--acento);
-    background: var(--acento);
-    color: #0b0b0c;
 }
 
 .nombre {
@@ -270,6 +247,7 @@ form {
 
 .tecnica {
     display: flex;
+    flex: 1;
     align-items: center;
     justify-content: center;
     height: 44px;

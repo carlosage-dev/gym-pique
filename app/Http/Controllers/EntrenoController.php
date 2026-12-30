@@ -16,6 +16,10 @@ class EntrenoController extends Controller
     // Se admite un día de diferencia por los husos horarios
     private const FECHA = ['required', 'date_format:Y-m-d', 'after_or_equal:yesterday', 'before_or_equal:tomorrow'];
 
+    private const PESO = ['required', 'numeric', 'decimal:0,2', 'between:0,999'];
+
+    private const REPETICIONES = ['required', 'integer', 'between:1,999'];
+
     // Si pasa este tiempo sin apuntar nada, el entreno de ayer ya no está en curso
     private const HORAS_EN_CURSO = 3;
 
@@ -53,33 +57,31 @@ class EntrenoController extends Controller
         $datos = $request->validate([
             'fecha' => self::FECHA,
             'ejercicio_id' => ['required', 'integer', 'exists:ejercicios,id'],
-            'peso_kg' => ['required', 'numeric', 'decimal:0,2', 'between:0,999'],
-            'repeticiones' => ['required', 'integer', 'between:1,999'],
+            'peso_kg' => self::PESO,
+            'repeticiones' => self::REPETICIONES,
         ]);
 
-        $serie = DB::transaction(function () use ($request, $datos) {
-            // La primera serie del día crea el entreno
-            $entreno = $request->user()->entrenamientos()->firstOrCreate(
-                ['fecha' => $datos['fecha']],
-                ['inicio' => now()],
-            );
-
-            // Bloquea el entreno hasta terminar, para que dos series
-            // que llegan a la vez no cojan el mismo número
-            Entrenamiento::whereKey($entreno->id)->lockForUpdate()->first();
-
-            // Si ya lo había terminado y apunta otra serie, vuelve a estar en curso
-            $entreno->update(['fin' => now(), 'terminado' => false]);
-
-            return $entreno->series()->create([
-                'ejercicio_id' => $datos['ejercicio_id'],
-                'numero' => $entreno->series()->max('numero') + 1,
-                'peso_kg' => $datos['peso_kg'],
-                'repeticiones' => $datos['repeticiones'],
-            ]);
-        });
+        [$serie] = $this->crearSeries($request->user(), $datos['fecha'], $datos['ejercicio_id'], [$datos]);
 
         return response()->json($serie, 201);
+    }
+
+    /**
+     * El círculo de "hecho": guarda de una vez todas las series que faltaban.
+     */
+    public function guardarVarias(Request $request)
+    {
+        $datos = $request->validate([
+            'fecha' => self::FECHA,
+            'ejercicio_id' => ['required', 'integer', 'exists:ejercicios,id'],
+            'series' => ['required', 'array', 'max:20'],
+            'series.*.peso_kg' => self::PESO,
+            'series.*.repeticiones' => self::REPETICIONES,
+        ]);
+
+        $series = $this->crearSeries($request->user(), $datos['fecha'], $datos['ejercicio_id'], $datos['series']);
+
+        return response()->json($series, 201);
     }
 
     public function borrarSerie(Request $request, int $id)
@@ -100,6 +102,33 @@ class EntrenoController extends Controller
     }
 
     /**
+     * Deshace lo que guardó el círculo.
+     */
+    public function borrarVarias(Request $request)
+    {
+        $datos = $request->validate([
+            'ids' => ['required', 'array', 'max:20'],
+            'ids.*' => ['integer'],
+        ]);
+
+        DB::transaction(function () use ($request, $datos) {
+            // Solo entre las del usuario: si llega el id de otro, no se toca
+            $series = $request->user()->series()->with('entrenamiento')->findMany($datos['ids']);
+
+            Serie::destroy($series->modelKeys());
+
+            foreach ($series->pluck('entrenamiento')->unique('id') as $entreno) {
+                // Le vuelve a faltar un ejercicio, así que ya no está terminado
+                $entreno->series()->exists()
+                    ? $entreno->update(['terminado' => false])
+                    : $entreno->delete();
+            }
+        });
+
+        return response()->noContent();
+    }
+
+    /**
      * Los últimos entrenos en los que se hizo ese ejercicio.
      */
     public function registro(Request $request, Ejercicio $ejercicio)
@@ -112,6 +141,35 @@ class EntrenoController extends Controller
             ->get();
 
         return response()->json($entrenos);
+    }
+
+    /**
+     * Guarda las series en el entreno de esa fecha: o se guardan todas o ninguna.
+     */
+    private function crearSeries(User $usuario, string $fecha, int $ejercicioId, array $series): array
+    {
+        return DB::transaction(function () use ($usuario, $fecha, $ejercicioId, $series) {
+            // La primera serie del día crea el entreno
+            $entreno = $usuario->entrenamientos()->firstOrCreate(['fecha' => $fecha], ['inicio' => now()]);
+
+            // Bloquea el entreno hasta terminar, para que dos series
+            // que llegan a la vez no cojan el mismo número
+            Entrenamiento::whereKey($entreno->id)->lockForUpdate()->first();
+
+            // Si ya lo había terminado y apunta otra serie, vuelve a estar en curso
+            $entreno->update(['fin' => now(), 'terminado' => false]);
+
+            $numero = $entreno->series()->max('numero');
+
+            return array_map(function (array $serie) use ($entreno, $ejercicioId, &$numero) {
+                return $entreno->series()->create([
+                    'ejercicio_id' => $ejercicioId,
+                    'numero' => ++$numero,
+                    'peso_kg' => $serie['peso_kg'],
+                    'repeticiones' => $serie['repeticiones'],
+                ]);
+            }, $series);
+        });
     }
 
     /**
