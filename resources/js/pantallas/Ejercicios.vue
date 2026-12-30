@@ -17,6 +17,7 @@ import Silueta from '../componentes/Silueta.vue';
 import { anadirAHoy, cargarEntreno, estaEnHoy, planDeHoy, quitarDeHoy, sePuedeQuitar } from '../entreno';
 import { DIAS } from '../fechas';
 import { alternarEjercicio, cargarRutina, diaDe, estaEnDia } from '../rutina';
+import { coincide } from '../texto';
 
 const ZONAS = [
     { clave: 'superior', nombre: 'Tren superior' },
@@ -65,24 +66,12 @@ const gruposDeZona = computed(() => catalogo.grupos.filter((grupo) => grupo.zona
 const grupoElegido = computed(() => catalogo.grupos.find((grupo) => grupo.id === filtros.grupoId));
 const hayTexto = computed(() => filtros.texto.trim() !== '');
 
-// "Tríceps" -> "triceps": así se encuentra aunque escribas sin tildes
-function normalizar(texto) {
-    return texto
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
-}
-
 const resultados = computed(() => {
     // Si hay texto, se busca en todo el catálogo; si no, mandan los filtros
     if (hayTexto.value) {
-        const palabras = normalizar(filtros.texto).trim().split(/\s+/);
-
-        return catalogo.ejercicios.filter((ejercicio) => {
-            const texto = normalizar(ejercicio.nombre + ' ' + grupoPrincipal(ejercicio).nombre);
-
-            return palabras.every((palabra) => texto.includes(palabra));
-        });
+        return catalogo.ejercicios.filter((ejercicio) =>
+            coincide(`${ejercicio.nombre} ${grupoPrincipal(ejercicio).nombre}`, filtros.texto),
+        );
     }
 
     return catalogo.ejercicios.filter(

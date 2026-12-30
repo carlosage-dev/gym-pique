@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { amigos, cargarAmigos, vaciarAmigos } from './amigos';
 import NuevoLogro from './componentes/NuevoLogro.vue';
 import { cargarEntreno, entreno, vaciarEntreno } from './entreno';
+import { cargarComidas, kcal, vaciarKcal } from './kcal';
 import { vaciarRutina } from './rutina';
 import { aplicarAcento, sesion } from './sesion';
 import { revisarLogros, vaciarConstancia } from './tarjetas';
@@ -51,6 +52,10 @@ onMounted(() => {
             cargarAmigos().catch(() => {});
             revisarLogros().catch(() => {});
         }
+
+        if (!document.hidden && kcal.fecha) {
+            cargarComidas().catch(() => {});
+        }
     });
 });
 
@@ -76,6 +81,7 @@ watch(
         if (!usuario) {
             vaciarRutina();
             vaciarEntreno();
+            vaciarKcal();
             vaciarAmigos();
             vaciarConstancia();
             router.push('/login');

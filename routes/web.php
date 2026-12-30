@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\AlimentoController;
 use App\Http\Controllers\AmigoController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\ComidaController;
 use App\Http\Controllers\EntrenoController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
@@ -46,6 +48,14 @@ Route::prefix('api')->group(function () {
         Route::get('/tarjetas', [TarjetaController::class, 'index']);
         Route::put('/tarjeta', [TarjetaController::class, 'elegir']);
         Route::post('/logros', [TarjetaController::class, 'premiar']);
+
+        Route::get('/alimentos', [AlimentoController::class, 'index']);
+        // Con límite, porque cada búsqueda es una petición a otra web
+        Route::get('/alimentos/productos', [AlimentoController::class, 'productos'])->middleware('throttle:10,1');
+        Route::get('/comidas', [ComidaController::class, 'index']);
+        Route::post('/comidas', [ComidaController::class, 'crear']);
+        Route::put('/comidas/{id}', [ComidaController::class, 'cambiar'])->whereNumber('id');
+        Route::delete('/comidas/{id}', [ComidaController::class, 'borrar'])->whereNumber('id');
     });
 });
 

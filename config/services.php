@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Base de datos abierta de productos de supermercado. Es gratis y no lleva clave
+    'open_food_facts' => [
+        'url' => env('OPEN_FOOD_FACTS_URL', 'https://search.openfoodfacts.org/search'),
+        // Piden que cada app diga quién es y cómo contactar
+        'app' => 'Pique/1.0 (https://github.com/carlosage-dev/gym-pique)',
+    ],
+
 ];

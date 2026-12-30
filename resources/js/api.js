@@ -26,7 +26,7 @@ export async function api(metodo, ruta, datos) {
 }
 
 // El primer mensaje de Laravel o, si no ha llegado a contestar, uno general
-export function mensajeDe(error) {
+export function mensajeDe(error, general = 'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.') {
     const [primero] = Object.values(error.errores ?? {});
 
     if (primero) {
@@ -34,7 +34,5 @@ export function mensajeDe(error) {
     }
 
     // 429 = ha pasado el límite de peticiones por minuto
-    return error.estado === 429
-        ? 'Demasiados intentos. Espera un minuto y prueba otra vez.'
-        : 'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.';
+    return error.estado === 429 ? 'Demasiados intentos. Espera un minuto y prueba otra vez.' : general;
 }

@@ -16,6 +16,9 @@ Las webs se consultaron el 30 de diciembre de 2026.
 | Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `app/Services/Constancia.php`, `rutina.js` |
 | Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
 | Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `app/Services/Constancia.php`, `resources/js/tarjetas/` |
+| Kcal, macros, vitaminas y minerales de los 277 alimentos comunes | Tablas del Departamento de Agricultura de Estados Unidos (USDA) | `database/catalogo/alimentos.php` |
+| Productos de supermercado | Open Food Facts | `app/Services/OpenFoodFacts.php` |
+| Objetivo de kcal | Lo pone cada usuario: la app no lo calcula | Perfil |
 | Técnica de los ejercicios | Sin fuente: redactada para la app | `database/catalogo/ejercicios.php` |
 
 ## 1. RM estimado (repetición máxima)
@@ -127,7 +130,67 @@ repeticiones, o a tu objetivo si es mayor. Las 12 salen del prototipo de Carlos.
 
 Con pesos pequeños la subida pasa del 10 % (de 8 a 9 kg es un 13 %), porque no hay mancuernas intermedias.
 
-## 4. Decisiones nuestras, sin fuente
+## 4. Alimentos y kcal
+
+Pique **solo suma**: no recomienda cuánto comer, ni qué, ni reparte los macros. El objetivo de kcal lo
+decide cada uno en su perfil.
+
+```
+kcal = kcal por 100 g × gramos / 100
+```
+
+Ejemplo: 150 g de pechuga de pollo cruda (120), 100 g de arroz en seco (365) y 50 g de aguacate (160)
+→ 180 + 365 + 80 = **625 kcal**. Los macros, las vitaminas y los minerales se suman igual.
+
+### Alimentos comunes
+
+**Fuente.** La *National Nutrient Database for Standard Reference*, versión 28 (2015), del Departamento de
+Agricultura de Estados Unidos [6]. Reúne análisis de laboratorio y estimaciones del propio USDA, y es de
+dominio público: se puede usar gratis y sin pedir permiso. Los números los sacó un script de sus archivos, sin copiar nada a mano. En
+`alimentos.php` cada alimento lleva su número en esa base, para poder comprobarlo.
+
+**Qué cambiamos.**
+
+- *Hidratos sin fibra.* El USDA la incluye [7] y las etiquetas europeas no [8]. Restamos la fibra para que se puedan comparar con la etiqueta de un producto. Las kcal no se tocan.
+- *Sal en vez de sodio.* Sal = sodio × 2,5, como en las etiquetas europeas [8].
+- *Nombres en español.* Los pusimos nosotros. «A la plancha» es lo que allí llaman *broiled*, *grilled* o *dry heat* (en seco, sin aceite añadido).
+
+**Qué hay que saber.**
+
+- Son alimentos de Estados Unidos. Una pechuga o un arroz varían poco, pero en el pan, los embutidos y los quesos puede haber diferencias. Su pan, además, lleva hierro añadido.
+- El jamón serrano, la merluza y otros alimentos de aquí no están. Se pueden buscar en los productos.
+- En el archivo, `null` significa que no se sabe, no que sea cero. En ese caso, el total lleva un asterisco: es «como mínimo».
+
+### Productos de supermercado
+
+**Fuente.** [Open Food Facts](https://world.openfoodfacts.org), una base de datos abierta que rellena la
+gente con las etiquetas. Es **gratis**, sin clave ni registro. A cambio piden [9]:
+
+- Decir de dónde salen los datos: por eso aparece su nombre y el enlace debajo de los resultados. La licencia es la ODbL.
+- Que cada app se identifique: mandamos `Pique/1.0` y la dirección del repositorio.
+- No pasar de 10 búsquedas por minuto ni buscar mientras se escribe: solo se pregunta al pulsar el botón, la app se para en 8 por minuto entre todos los usuarios y las búsquedas repetidas se guardan 24 horas.
+
+**Qué se descarta**, porque puede haber errores de quien lo escribió (son **decisiones nuestras**):
+
+- Los que no tienen nombre, las kcal o alguno de los tres macros.
+- Los que tienen más de 910 kcal (el aceite, que es lo que más, tiene unas 900) o más de 105 g de macros en 100 g.
+- Los que tienen más del triple de las kcal que suman sus macros, a 4 kcal por gramo de proteína o de hidratos y 9 por gramo de grasa [10]. Suele ser que han puesto los kilojulios. Hay un margen de 60 kcal por el alcohol, que también aporta.
+
+Aun así puede quedar alguno mal: lo fiable es la etiqueta.
+
+### Qué se guarda
+
+Las comidas son **solo del día**. Cuando alguien guarda una, se borran las de antes de ayer y anteriores, de todos
+los usuarios. Las de ayer se quedan un día más, sin que se vean, porque en otros países todavía puede ser ayer.
+Los productos sí se quedan en la tabla `alimentos`, sin relación con quién los buscó.
+
+### Qué vitaminas y minerales salen
+
+**Decisión nuestra**, para que la lista no sea interminable: potasio, calcio, hierro, magnesio, zinc y vitaminas
+C, D y B12. Casi todos los alimentos comunes tienen el dato; en los productos falta a menudo, porque no es
+obligatorio ponerlo en la etiqueta.
+
+## 5. Decisiones nuestras, sin fuente
 
 - **Zonas del hexágono.** Espalda junta la alta y la baja. Pierna junta cuádriceps, glúteo y femoral; los gemelos no cuentan. Tampoco antebrazo ni abdomen.
 - **Racha.** Entrenos seguidos sin saltarte un día de tu rutina actual. Los descansos no la cortan; siete días sin entrenar, sí. La semana de descanso también la salva.
@@ -145,7 +208,7 @@ Con pesos pequeños la subida pasa del 10 % (de 8 a 9 kg es un 13 %), porque no 
 - **Valores al añadir un ejercicio.** 3 series de 10, con 1:30 entre series y 2:00 entre ejercicios.
 - **Técnica y músculos secundarios de los 74 ejercicios.** Los redactó Claude con conocimientos generales, sin copiar de ninguna web y sin revisión de un profesional. Conviene que los revise alguien que sepa.
 
-## 5. Otros recursos
+## 6. Otros recursos
 
 - **Tipografías**: [Barlow Condensed](https://fonts.bunny.net/family/barlow-condensed) e Inter, con licencia libre OFL 1.1, descargadas de Bunny Fonts.
 - **Render**: [render.yaml](https://render.com/docs/blueprint-spec), [plan gratis](https://render.com/docs/faq) e [IP real del visitante](https://render.com/articles/host-pocketbase-on-render), que se usa para limitar los intentos de login.
@@ -158,3 +221,8 @@ Con pesos pequeños la subida pasa del 10 % (de 8 a 9 kg es un 13 %), porque no 
 3. Mayhew, J. L. y otros (2008). *Accuracy of Prediction Equations for Determining One Repetition Maximum Bench Press in Women Before and After Resistance Training*. Journal of Strength and Conditioning Research, 22(5), 1570-1577. [PubMed](https://pubmed.ncbi.nlm.nih.gov/18714230/)
 4. *One-repetition maximum*. [Wikipedia](https://www.wikipedia.org/wiki/1RM)
 5. American College of Sports Medicine (2009). *Progression Models in Resistance Training for Healthy Adults*. Medicine & Science in Sports & Exercise, 41(3), 687-708. [PubMed](https://pubmed.ncbi.nlm.nih.gov/19204579/)
+6. US Department of Agriculture, Agricultural Research Service, Nutrient Data Laboratory. *USDA National Nutrient Database for Standard Reference, Release 28*. Septiembre de 2015, revisada en mayo de 2016. [Datos y manual](https://catalog.data.gov/dataset/composition-of-foods-raw-processed-prepared-usda-national-nutrient-database-for-standar-28). Hoy se consulta en [FoodData Central](https://fdc.nal.usda.gov/).
+7. University of Minnesota, Nutrition Coordinating Center. *Nutrients, Nutrient Ratios and Other Food Components*. [Web](https://www.ncc.umn.edu/products/nutrients-nutrient-ratios-and-other-food-components). Explica que los hidratos «por diferencia», que son los que da el USDA, son lo que queda al quitar agua, proteína, grasa, cenizas y alcohol: por eso llevan dentro la fibra.
+8. Reglamento (UE) 1169/2011, anexo I: definiciones de sal y de hidratos de carbono. [BOE](https://www.boe.es/doue/2011/304/L00018-00063.pdf)
+9. Open Food Facts. [Condiciones de uso de la API](https://support.openfoodfacts.org/help/en-gb/12-api-data-reuse/94-are-there-conditions-to-use-the-api) y [documentación](https://openfoodfacts.github.io/openfoodfacts-server/api).
+10. Reglamento (UE) 1169/2011, anexo XIV: factores de conversión para calcular la energía. [BOE](https://www.boe.es/doue/2011/304/L00018-00063.pdf)

@@ -148,7 +148,7 @@ async function salir() {
                 </label>
                 <p v-if="errores.fecha_nacimiento" class="error">{{ errores.fecha_nacimiento[0] }}</p>
 
-                <p class="ayuda">Se usan para el gráfico de fuerza relativa y para calcular tus kcal.</p>
+                <p class="ayuda">El peso se usa para el gráfico de fuerza relativa.</p>
             </section>
 
             <section class="tarjeta">
@@ -176,7 +176,7 @@ async function salir() {
                 <div class="cabecera">
                     <div>
                         <p class="objetivo">Objetivo diario</p>
-                        <p class="ayuda">Kcal para el contador</p>
+                        <p class="ayuda">Tu tope de kcal. Lo decides tú</p>
                     </div>
                     <div class="contador">
                         <button type="button" aria-label="Bajar objetivo" @click="cambiarKcal(-100)">−</button>

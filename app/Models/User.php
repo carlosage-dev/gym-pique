@@ -66,6 +66,11 @@ class User extends Authenticatable
         return $this->hasMany(Logro::class, 'usuario_id');
     }
 
+    public function comidas(): HasMany
+    {
+        return $this->hasMany(Comida::class, 'usuario_id');
+    }
+
     /**
      * Los ids de sus amigos. La amistad es una sola fila, así que de cada una
      * hay que coger la columna en la que está la otra persona.

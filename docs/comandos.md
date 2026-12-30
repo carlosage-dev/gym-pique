@@ -1,9 +1,9 @@
 # Comandos para probar Pique
 
-Guía para probar cosas en local sin esperar semanas: desbloquear tarjetas, simular entrenos, crear amigos...
+Guía para probar cosas en local sin esperar semanas: desbloquear tarjetas, simular entrenos, crear amigos, llenar el día de kcal...
 
 > **Solo en local.** En la web los datos son de verdad y no hay botón de deshacer. Antes de probar algo
-> que borre, haz una [copia de seguridad](#7-copia-de-seguridad).
+> que borre, haz una [copia de seguridad](#8-copia-de-seguridad).
 
 ## 1. Dónde se escriben
 
@@ -223,7 +223,86 @@ WHERE fecha = CURRENT_DATE AND usuario_id = (SELECT id FROM users WHERE email = 
 
 `CURRENT_DATE` va con la hora de Docker, que es UTC: entre las 00:00 y las 02:00 todavía es el día anterior.
 
-## 6. Comandos del proyecto
+## 6. Kcal y comidas
+
+### Ver lo que llevas hoy
+
+Una fila por alimento, con lo que suma cada uno.
+
+```sql
+SELECT comidas.id AS comida, alimentos.nombre, preparacion, marca, gramos, round(kcal * gramos / 100) AS kcal
+FROM comidas
+JOIN users ON users.id = comidas.usuario_id
+JOIN comida_alimento ON comida_alimento.comida_id = comidas.id
+JOIN alimentos ON alimentos.id = comida_alimento.alimento_id
+WHERE email = 'tu@email.com' AND fecha = CURRENT_DATE
+ORDER BY comidas.id, orden;
+```
+
+### Que salga el aviso de que te has pasado
+
+Añade una comida de 2.659 kcal: 500 g de pasta en seco y 100 ml de aceite de oliva (que son 91 g).
+
+```sql
+WITH comida AS (
+    INSERT INTO comidas (usuario_id, nombre, fecha)
+    SELECT id, 'De prueba', CURRENT_DATE FROM users WHERE email = 'tu@email.com'
+    RETURNING id
+)
+INSERT INTO comida_alimento (comida_id, alimento_id, orden, gramos)
+SELECT comida.id, alimentos.id, 1, CASE nombre WHEN 'Pasta' THEN 500 ELSE 91 END
+FROM comida, alimentos
+WHERE nombre = 'Aceite de oliva' OR (nombre = 'Pasta' AND preparacion = 'en seco');
+```
+
+Bórrala desde la app, o todas las de hoy con la consulta de abajo.
+
+### Empezar el día de cero
+
+```sql
+DELETE FROM comidas
+WHERE fecha = CURRENT_DATE AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+```
+
+### Comprobar que las comidas son solo del día
+
+Pasa las de hoy a hace tres días: al recargar la app no salen. Cuando guardes otra comida, se borran de la base de datos.
+
+```sql
+UPDATE comidas SET fecha = CURRENT_DATE - 3
+WHERE fecha = CURRENT_DATE AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+
+SELECT fecha, count(*) FROM comidas GROUP BY fecha;
+```
+
+### Buscar en la tabla de alimentos
+
+`usda` son los comunes y `open_food_facts`, los productos que han ido saliendo en las búsquedas.
+
+```sql
+SELECT nombre, preparacion, marca, kcal, proteinas, hidratos, grasas
+FROM alimentos WHERE nombre ILIKE '%pollo%' ORDER BY nombre;
+
+SELECT origen, count(*) FROM alimentos GROUP BY origen;
+```
+
+### Olvidar las búsquedas guardadas
+
+Una búsqueda de productos se recuerda 24 horas. Para que vuelva a preguntar a Open Food Facts:
+
+```sql
+DELETE FROM cache WHERE key LIKE '%productos:%';
+```
+
+### Si Open Food Facts no responde
+
+Esto hace la búsqueda desde PowerShell. Si falla, enseña el motivo:
+
+```powershell
+docker compose exec app php artisan tinker --execute="dump((new App\Services\OpenFoodFacts)->buscar('yogur danone'))"
+```
+
+## 7. Comandos del proyecto
 
 | Para qué | Comando |
 |---|---|
@@ -231,7 +310,7 @@ WHERE fecha = CURRENT_DATE AND usuario_id = (SELECT id FROM users WHERE email = 
 | Parar | `docker compose down` (nunca con `-v`: borra la base de datos) |
 | Ver si todo está en marcha | `docker compose ps` |
 | Crear las tablas nuevas | `docker compose exec app php artisan migrate` |
-| Crear las tablas y poner al día los ejercicios | `docker compose exec app php artisan migrate --seed` |
+| Crear las tablas y poner al día los ejercicios y los alimentos | `docker compose exec app php artisan migrate --seed` |
 | Qué migraciones están hechas | `docker compose exec app php artisan migrate:status` |
 | Deshacer la última tanda de migraciones | `docker compose exec app php artisan migrate:rollback` |
 | Ver todas las rutas de la API | `docker compose exec app php artisan route:list --path=api` |
@@ -254,7 +333,7 @@ $yo->constancia(today()->toDateString());
 $yo->logros;
 ```
 
-## 7. Copia de seguridad
+## 8. Copia de seguridad
 
 Los contenedores tienen que estar en marcha. Cambia `pique` si en tu `.env` el usuario o la base de datos se llaman de otra forma.
 
