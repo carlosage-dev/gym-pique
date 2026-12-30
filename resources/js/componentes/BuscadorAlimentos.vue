@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
-import { mensajeDe } from '../api';
-import { alimentos, buscarProductos } from '../kcal';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { api, mensajeDe } from '../api';
+import { usarDatos } from '../datos';
+import { alimentos } from '../kcal';
 import { coincide, normalizar } from '../texto';
 import FilaAlimento from './FilaAlimento.vue';
 
@@ -22,15 +23,46 @@ const ESTADOS = [
 
 const MAXIMO = 10;
 
+// Lo que hay que esperar sin que escriba para buscar en el servidor, en milisegundos
+const PAUSA = 300;
+
 const texto = ref('');
 const estado = ref(null);
 
-// Los de Open Food Facts. null = todavía no se han pedido
-const productos = ref(null);
+const busqueda = computed(() => texto.value.trim());
+
+// Los productos de nuestra base de datos se buscan solos, cuando deja de escribir un momento.
+// Con menos de tres letras saldrían miles
+const pedida = ref('');
+let espera;
+
+const { datos: guardados, fallo } = usarDatos(() =>
+    pedida.value.length > 2 ? `/alimentos/productos?buscar=${encodeURIComponent(pedida.value)}` : null,
+);
+
+// Los que se piden a Open Food Facts con el botón. null = no se han pedido
+const nuevos = ref(null);
 const buscando = ref(false);
 const error = ref('');
 
-const busqueda = computed(() => texto.value.trim());
+watch(busqueda, (escrito) => {
+    clearTimeout(espera);
+    espera = setTimeout(() => (pedida.value = escrito), PAUSA);
+
+    // Los de antes ya no son de esta búsqueda
+    nuevos.value = null;
+    error.value = '';
+});
+
+// Si sale de la pantalla antes de que acabe la pausa, ya no hay que buscar
+onUnmounted(() => clearTimeout(espera));
+
+const productos = computed(() => {
+    const lista = guardados.value ?? [];
+    const ids = lista.map((producto) => producto.id);
+
+    return [...lista, ...(nuevos.value ?? []).filter((producto) => !ids.includes(producto.id))];
+});
 
 const encontrados = computed(() => {
     const inicio = normalizar(busqueda.value);
@@ -50,32 +82,22 @@ const encontrados = computed(() => {
     return lista.sort((uno, otro) => puesto(uno) - puesto(otro));
 });
 
-// Al cambiar el texto, los productos que había ya no son de esa búsqueda
-watch(busqueda, () => {
-    productos.value = null;
-    error.value = '';
-});
-
-// Solo al pulsar el botón: Open Food Facts no permite buscar a cada letra
-async function buscar() {
+// Con botón, porque Open Food Facts limita las búsquedas
+async function buscarFuera() {
     const pedido = busqueda.value;
-
-    if (pedido.length < 3 || buscando.value) {
-        return;
-    }
 
     error.value = '';
     buscando.value = true;
 
     try {
-        const lista = await buscarProductos(pedido);
+        const lista = await api('GET', `/alimentos/open-food-facts?buscar=${encodeURIComponent(pedido)}`);
 
         // Si mientras tanto ha escrito otra cosa, esta respuesta ya no vale
         if (pedido === busqueda.value) {
-            productos.value = lista;
+            nuevos.value = lista;
         }
-    } catch (fallo) {
-        error.value = mensajeDe(fallo, 'No se ha podido buscar. Revisa la conexión e inténtalo otra vez.');
+    } catch (motivo) {
+        error.value = mensajeDe(motivo, 'No se ha podido buscar. Revisa la conexión e inténtalo otra vez.');
     } finally {
         buscando.value = false;
     }
@@ -88,13 +110,13 @@ function elegir(alimento) {
 </script>
 
 <template>
-    <form class="tarjeta" role="search" @submit.prevent="buscar">
+    <section class="tarjeta" role="search">
         <input
             v-model="texto"
             type="search"
             maxlength="60"
-            placeholder="Busca un alimento"
-            aria-label="Busca un alimento"
+            placeholder="Alimento o código de barras"
+            aria-label="Alimento o código de barras"
             autocomplete="off"
             enterkeyhint="search"
         >
@@ -131,7 +153,7 @@ function elegir(alimento) {
                 Hay {{ encontrados.length - MAXIMO }} más. Escribe otra palabra para afinar.
             </p>
 
-            <template v-if="productos">
+            <template v-if="busqueda.length > 2 && estado === null">
                 <h3 class="rotulo">Productos de supermercado</h3>
                 <ul v-if="productos.length">
                     <FilaAlimento
@@ -142,21 +164,24 @@ function elegir(alimento) {
                         @elegir="elegir(producto)"
                     />
                 </ul>
-                <p v-else class="ayuda">No hay ninguno con ese nombre. Prueba con menos palabras o sin la marca.</p>
-                <p class="ayuda">
-                    Datos de
-                    <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, que los rellena
-                    la gente. Compáralos con la etiqueta.
-                </p>
-            </template>
+                <p v-else-if="fallo" class="ayuda">No se han podido cargar. Revisa la conexión.</p>
+                <p v-else-if="guardados" class="ayuda">No hay ninguno con datos fiables. Prueba con menos palabras.</p>
 
-            <button v-else-if="busqueda.length > 2" class="boton secundario" :disabled="buscando">
-                {{ buscando ? 'Buscando…' : 'Buscar en productos de supermercado' }}
-            </button>
+                <p v-if="productos.length" class="ayuda">
+                    ¿Varios parecidos? Escribe el código de barras del envase. Los datos son de
+                    <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> y los rellena la
+                    gente: compáralos con la etiqueta.
+                </p>
+
+                <button v-if="!nuevos" type="button" class="boton secundario" :disabled="buscando" @click="buscarFuera">
+                    {{ buscando ? 'Buscando…' : 'Buscar más en Open Food Facts' }}
+                </button>
+                <p v-else class="ayuda">Open Food Facts no tiene más con datos fiables.</p>
+            </template>
 
             <p v-if="error" class="error" role="alert">{{ error }}</p>
         </template>
-    </form>
+    </section>
 </template>
 
 <style scoped>

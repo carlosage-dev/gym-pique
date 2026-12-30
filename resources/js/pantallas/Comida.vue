@@ -8,7 +8,7 @@ import Carga from '../componentes/Carga.vue';
 import Contador from '../componentes/Contador.vue';
 import Nutrientes from '../componentes/Nutrientes.vue';
 import Volver from '../componentes/Volver.vue';
-import { borrarComida, cargarAlimentos, cargarComidas, guardarComida, kcal, nombreComida, numero, sumar } from '../kcal';
+import { borrarComida, cargarAlimentos, cargarComidas, detalle, guardarComida, kcal, nombreComida, numero, sumar } from '../kcal';
 
 const ruta = useRoute();
 const router = useRouter();
@@ -102,7 +102,7 @@ function borrar() {
                                 <div class="cabecera">
                                     <span class="nombre">
                                         {{ alimento.nombre }}
-                                        <span v-if="alimento.preparacion || alimento.marca" class="detalle">{{ alimento.preparacion ?? alimento.marca }}</span>
+                                        <span class="detalle">{{ detalle(alimento) }}</span>
                                     </span>
                                     <button type="button" :aria-label="`Quitar ${alimento.nombre}`" @click="quitar(posicion)">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">

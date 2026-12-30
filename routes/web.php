@@ -50,8 +50,10 @@ Route::prefix('api')->group(function () {
         Route::post('/logros', [TarjetaController::class, 'premiar']);
 
         Route::get('/alimentos', [AlimentoController::class, 'index']);
-        // Con límite, porque cada búsqueda es una petición a otra web
-        Route::get('/alimentos/productos', [AlimentoController::class, 'productos'])->middleware('throttle:10,1');
+        Route::get('/alimentos/productos', [AlimentoController::class, 'productos']);
+        // Con límite, 8 por minuto y persona, porque es una petición a otra web.
+        // El último dato es un nombre, para que lleve su propia cuenta y no la comparta con la de /amigos
+        Route::get('/alimentos/open-food-facts', [AlimentoController::class, 'openFoodFacts'])->middleware('throttle:8,1,open-food-facts');
         Route::get('/comidas', [ComidaController::class, 'index']);
         Route::post('/comidas', [ComidaController::class, 'crear']);
         Route::put('/comidas/{id}', [ComidaController::class, 'cambiar'])->whereNumber('id');

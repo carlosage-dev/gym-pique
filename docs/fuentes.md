@@ -17,7 +17,7 @@ Las webs se consultaron el 30 de diciembre de 2026.
 | Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
 | Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `app/Services/Constancia.php`, `resources/js/tarjetas/` |
 | Kcal, macros, vitaminas y minerales de los 277 alimentos comunes | Tablas del Departamento de Agricultura de Estados Unidos (USDA) | `database/catalogo/alimentos.php` |
-| Productos de supermercado | Open Food Facts | `app/Services/OpenFoodFacts.php` |
+| Productos de supermercado | Open Food Facts | `app/Services/OpenFoodFacts.php`, `app/Console/Commands/CargarProductos.php` |
 | Objetivo de kcal | Lo pone cada usuario: la app no lo calcula | Perfil |
 | Técnica de los ejercicios | Sin fuente: redactada para la app | `database/catalogo/ejercicios.php` |
 
@@ -164,19 +164,39 @@ dominio público: se puede usar gratis y sin pedir permiso. Los números los sac
 ### Productos de supermercado
 
 **Fuente.** [Open Food Facts](https://world.openfoodfacts.org), una base de datos abierta que rellena la
-gente con las etiquetas. Es **gratis**, sin clave ni registro. A cambio piden [9]:
+gente con las etiquetas. Es **gratis**, sin clave ni registro. El 30 de diciembre de 2026 tenía 364.574
+productos de España.
 
-- Decir de dónde salen los datos: por eso aparece su nombre y el enlace debajo de los resultados. La licencia es la ODbL.
+**Cómo llegan a la app.** De dos formas:
+
+- *Todos de una vez.* El comando `productos:cargar` baja su archivo completo [11] y guarda los de España. Es lo que piden ellos cuando se van a usar muchos datos. Las búsquedas normales miran aquí y no tienen límite.
+- *De uno en uno.* El botón «Buscar más en Open Food Facts» les pregunta por los que no tenemos, y los guarda.
+
+**Qué piden a cambio** [9]:
+
+- Decir de dónde salen los datos: por eso aparece su nombre y el enlace debajo de los productos.
 - Que cada app se identifique: mandamos `Pique/1.0` y la dirección del repositorio.
-- No pasar de 10 búsquedas por minuto ni buscar mientras se escribe: solo se pregunta al pulsar el botón, la app se para en 8 por minuto entre todos los usuarios y las búsquedas repetidas se guardan 24 horas.
+- No pasar de 10 búsquedas por minuto ni buscar mientras se escribe. Con el botón, cada persona puede hacer 8 por minuto y la app se para en 9 entre todas. Las repetidas se guardan 24 horas.
+- La licencia de los datos es la ODbL [12]: los productos que hay en nuestra tabla la conservan. Si alguien los pide, hay que dárselos o decirle cómo obtenerlos, y para eso basta con el comando, que está en el repositorio.
 
 **Qué se descarta**, porque puede haber errores de quien lo escribió (son **decisiones nuestras**):
 
 - Los que no tienen nombre, las kcal o alguno de los tres macros.
 - Los que tienen más de 910 kcal (el aceite, que es lo que más, tiene unas 900) o más de 105 g de macros en 100 g.
-- Los que tienen más del triple de las kcal que suman sus macros, a 4 kcal por gramo de proteína o de hidratos y 9 por gramo de grasa [10]. Suele ser que han puesto los kilojulios. Hay un margen de 60 kcal por el alcohol, que también aporta.
+- Los que tienen unas kcal que no cuadran con sus macros. Se calculan con los factores europeos, que son 4 kcal por gramo de proteína y de hidratos, 9 de grasa y 2 de fibra [10], y se admite un 15 % de diferencia, o 10 kcal en lo que tiene muy pocas. Si declara alcohol o polialcoholes no se comprueba, porque también aportan.
+
+Ejemplo real: un yogur llamado «natural» decía 60 kcal con 2,64 g de proteína, 3,44 de hidratos y 2,64 de
+grasa. Eso son 4 × 2,64 + 4 × 3,44 + 9 × 2,64 = 48 kcal, así que se descarta.
+
+**Dos productos con el mismo nombre pueden tener kcal distintas**, y no es un error: el «Yogur natural» de Danone de
+960 g tiene 3,3 g de grasa y 60 kcal, y el de 920 g, 7 g de grasa y 94 kcal. Para distinguirlos sale lo que pone en
+el envase. Lo más seguro es escribir el código de barras.
 
 Aun así puede quedar alguno mal: lo fiable es la etiqueta.
+
+**En qué orden salen** (decisión nuestra). Primero los que empiezan como lo que has escrito y después los más
+consultados en Open Food Facts. Los códigos de barras de España empiezan por 84 y cuentan diez veces más: la web es
+francesa y, si no, saldrían antes productos con el nombre en francés.
 
 ### Qué se guarda
 
@@ -226,3 +246,5 @@ obligatorio ponerlo en la etiqueta.
 8. Reglamento (UE) 1169/2011, anexo I: definiciones de sal y de hidratos de carbono. [BOE](https://www.boe.es/doue/2011/304/L00018-00063.pdf)
 9. Open Food Facts. [Condiciones de uso de la API](https://support.openfoodfacts.org/help/en-gb/12-api-data-reuse/94-are-there-conditions-to-use-the-api) y [documentación](https://openfoodfacts.github.io/openfoodfacts-server/api).
 10. Reglamento (UE) 1169/2011, anexo XIV: factores de conversión para calcular la energía. [BOE](https://www.boe.es/doue/2011/304/L00018-00063.pdf)
+11. Open Food Facts. [Descarga de todos los datos](https://world.openfoodfacts.org/data). Se actualiza cada noche.
+12. Open Data Commons. [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

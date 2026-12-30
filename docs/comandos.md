@@ -225,6 +225,33 @@ WHERE fecha = CURRENT_DATE AND usuario_id = (SELECT id FROM users WHERE email = 
 
 ## 6. Kcal y comidas
 
+### Cargar los productos de supermercado
+
+Baja todos los productos de Open Food Facts y guarda los de España. La descarga es de casi 1 GB, así que tarda
+un rato. Se puede repetir cada varios meses para ponerlos al día: no se duplican.
+
+**En local:**
+
+```powershell
+docker compose exec app php artisan productos:cargar
+```
+
+**En la web.** Se hace desde tu ordenador, pero guardando en Neon. La primera línea te pide la conexión: es la misma
+`DB_URL` que tienes en Render. No la pegues en ningún otro sitio.
+
+```powershell
+$neon = Read-Host "Pega la conexión de Neon"
+docker compose exec -e "DB_URL=$neon" app php artisan productos:cargar
+Remove-Variable neon
+```
+
+La primera línea que escribe el comando dice en qué base de datos los va a cargar: `db` es la local y la que acaba en
+`neon.tech`, la de la web. La descarga se queda en el contenedor una semana, así que la segunda vez no hay que esperar. Para borrarla:
+
+```powershell
+docker compose exec app rm /tmp/open-food-facts.csv.gz
+```
+
 ### Ver lo que llevas hoy
 
 Una fila por alimento, con lo que suma cada uno.
@@ -277,26 +304,28 @@ SELECT fecha, count(*) FROM comidas GROUP BY fecha;
 
 ### Buscar en la tabla de alimentos
 
-`usda` son los comunes y `open_food_facts`, los productos que han ido saliendo en las búsquedas.
+`usda` son los comunes y `open_food_facts`, los productos de supermercado.
 
 ```sql
 SELECT nombre, preparacion, marca, kcal, proteinas, hidratos, grasas
-FROM alimentos WHERE nombre ILIKE '%pollo%' ORDER BY nombre;
+FROM alimentos WHERE nombre ILIKE '%pollo%' ORDER BY nombre LIMIT 50;
 
 SELECT origen, count(*) FROM alimentos GROUP BY origen;
+
+SELECT pg_size_pretty(pg_total_relation_size('alimentos')) AS ocupa;
 ```
 
 ### Olvidar las búsquedas guardadas
 
-Una búsqueda de productos se recuerda 24 horas. Para que vuelva a preguntar a Open Food Facts:
+Lo que se busca con el botón «Buscar más en Open Food Facts» se recuerda 24 horas. Para que vuelva a preguntar:
 
 ```sql
-DELETE FROM cache WHERE key LIKE '%productos:%';
+DELETE FROM cache WHERE key LIKE '%open-food-facts:%';
 ```
 
 ### Si Open Food Facts no responde
 
-Esto hace la búsqueda desde PowerShell. Si falla, enseña el motivo:
+Esto hace la búsqueda del botón desde PowerShell. Si falla, enseña el motivo:
 
 ```powershell
 docker compose exec app php artisan tinker --execute="dump((new App\Services\OpenFoodFacts)->buscar('yogur danone'))"

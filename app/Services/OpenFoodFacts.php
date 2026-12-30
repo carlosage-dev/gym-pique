@@ -2,17 +2,18 @@
 
 namespace App\Services;
 
+use App\Models\Alimento;
 use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Busca productos de supermercado en Open Food Facts (https://world.openfoodfacts.org).
+ * Productos de supermercado de Open Food Facts (https://world.openfoodfacts.org).
  * Lo rellena la gente, así que se descartan los que no tienen los datos completos o no cuadran.
  */
 class OpenFoodFacts
 {
-    private const MAXIMO = 20;
+    private const MAXIMO = 40;
 
     // Nuestra columna => [cómo se llama allí, por cuánto se multiplica].
     // Allí va todo en gramos: ×1.000 son miligramos y ×1.000.000, microgramos
@@ -37,26 +38,20 @@ class OpenFoodFacts
     /**
      * Devuelve las filas preparadas para la tabla alimentos, primero los productos más consultados.
      *
+     * @param  string  $texto  ya normalizado, solo con letras, números y espacios
+     *
      * @throws HttpClientException si Open Food Facts no responde o da error
      */
     public function buscar(string $texto): array
     {
-        // Solo letras, números y espacios: los demás signos significan algo para su buscador
-        $texto = Str::squish(preg_replace('/[^\pL\pN]+/u', ' ', $texto));
-
-        if ($texto === '') {
-            return [];
-        }
-
         $productos = Http::withUserAgent(config('services.open_food_facts.app'))
             ->timeout(8)
             ->get(config('services.open_food_facts.url'), [
                 'q' => $this->consulta($texto),
                 'langs' => 'es',
                 'sort_by' => '-unique_scans_n',
-                // Se piden de más, porque algunos se descartan
-                'page_size' => self::MAXIMO * 2,
-                'fields' => 'code,product_name,brands,nutriments',
+                'page_size' => self::MAXIMO,
+                'fields' => 'code,product_name,brands,quantity,unique_scans_n,nutriments',
             ])
             ->throw()
             ->json('hits');
@@ -70,9 +65,52 @@ class OpenFoodFacts
             // Sin argumentos, filter() quita los null
             ->filter()
             ->unique('id_api')
-            ->take(self::MAXIMO)
             ->values()
             ->all();
+    }
+
+    /**
+     * Añade los productos nuevos y pone al día los que ya estaban.
+     */
+    public function guardar(array $filas): void
+    {
+        Alimento::upsert(
+            $filas,
+            ['origen', 'id_api'],
+            ['nombre', 'marca', 'cantidad', 'consultas', 'busqueda', ...Alimento::VALORES],
+        );
+    }
+
+    /**
+     * Convierte un producto suyo en una fila de alimentos, o en null si no sirve.
+     */
+    public function fila(array $producto): ?array
+    {
+        // El nombre puede llegar como texto o por idiomas: ['main' => '...', 'es' => '...']
+        $nombre = $producto['product_name'] ?? '';
+        $nombre = is_array($nombre) ? ($nombre['es'] ?? $nombre['main'] ?? '') : $nombre;
+        // Algunos llegan con código HTML: "&quot;Light&quot;" -> "Light" entre comillas
+        $nombre = Str::squish(html_entity_decode($nombre));
+
+        $nutrientes = $producto['nutriments'] ?? [];
+        $valores = $this->valores($nutrientes);
+
+        if ($nombre === '' || empty($producto['code']) || ! $this->cuadran($valores, $nutrientes)) {
+            return null;
+        }
+
+        $marca = $this->marca($producto['brands'][0] ?? '');
+
+        return [
+            'origen' => 'open_food_facts',
+            'id_api' => Str::limit($producto['code'], 40, ''),
+            'nombre' => Str::limit($nombre, 150, ''),
+            'marca' => $marca,
+            'cantidad' => Str::limit(Str::squish($producto['quantity'] ?? ''), 40, '') ?: null,
+            'consultas' => (int) ($producto['unique_scans_n'] ?? 0),
+            'busqueda' => Str::limit(Alimento::normalizar("$nombre $marca"), 255, ''),
+            ...$valores,
+        ];
     }
 
     /**
@@ -81,9 +119,8 @@ class OpenFoodFacts
      */
     private function consulta(string $texto): string
     {
-        // Un código de barras
-        if (preg_match('/^\d{8,14}$/', $texto)) {
-            return "code:\"$texto\"";
+        if ($codigo = Alimento::codigoDeBarras($texto)) {
+            return "code:\"$codigo\"";
         }
 
         $palabras = explode(' ', $texto);
@@ -98,28 +135,16 @@ class OpenFoodFacts
         return "(($texto) OR $marca) AND countries:\"en:spain\"";
     }
 
-    private function fila(array $producto): ?array
+    /**
+     * "xx:DANONE S.A." -> "Danone".
+     */
+    private function marca(string $marca): ?string
     {
-        // El nombre puede llegar como texto o por idiomas: ['main' => '...', 'es' => '...']
-        $nombre = $producto['product_name'] ?? '';
-        $nombre = trim(is_array($nombre) ? ($nombre['es'] ?? $nombre['main'] ?? '') : $nombre);
+        $marca = Str::squish(html_entity_decode(Str::after($marca, ':')));
+        // Quita la forma de la empresa: S.A., S.A.U., SL...
+        $marca = preg_replace('/[\s,]+S\.?\s?[AL]\.?(\s?U\.?)?$/i', '', $marca);
 
-        $valores = $this->valores($producto['nutriments'] ?? []);
-
-        if ($nombre === '' || empty($producto['code']) || ! $this->cuadran($valores)) {
-            return null;
-        }
-
-        // ["xx:MERCADONA"] -> "Mercadona"
-        $marca = Str::title(Str::after($producto['brands'][0] ?? '', ':'));
-
-        return [
-            'origen' => 'open_food_facts',
-            'id_api' => Str::limit($producto['code'], 40, ''),
-            'nombre' => Str::limit($nombre, 150, ''),
-            'marca' => Str::limit($marca, 80, '') ?: null,
-            ...$valores,
-        ];
+        return Str::limit(Str::title($marca), 80, '') ?: null;
     }
 
     private function valores(array $nutrientes): array
@@ -148,9 +173,9 @@ class OpenFoodFacts
     }
 
     /**
-     * ¿Están las kcal y los macros, y tienen sentido juntos?
+     * ¿Están las kcal y los macros, y dicen lo mismo?
      */
-    private function cuadran(array $valores): bool
+    private function cuadran(array $valores, array $nutrientes): bool
     {
         ['kcal' => $kcal, 'proteinas' => $proteinas, 'hidratos' => $hidratos, 'grasas' => $grasas] = $valores;
 
@@ -158,11 +183,20 @@ class OpenFoodFacts
             return false;
         }
 
-        // 1 g de proteína o de hidratos son 4 kcal y 1 g de grasa, 9.
-        // El triple es que han puesto los kilojulios. Los 60 de margen son por el alcohol, que también tiene kcal
-        $deLosMacros = 4 * $proteinas + 4 * $hidratos + 9 * $grasas;
+        // Lo que más kcal tiene es el aceite: unas 900
+        if ($kcal > 910 || $proteinas + $hidratos + $grasas > 105) {
+            return false;
+        }
 
-        // Lo que más tiene es el aceite: unas 900
-        return $kcal <= 910 && $kcal <= 3 * $deLosMacros + 60 && $proteinas + $hidratos + $grasas <= 105;
+        // El alcohol y los polialcoholes (edulcorantes) tienen sus propias kcal: ahí no se puede echar la cuenta
+        if ($this->numero($nutrientes['alcohol_100g'] ?? null) || $this->numero($nutrientes['polyols_100g'] ?? null)) {
+            return true;
+        }
+
+        // Kcal por gramo: 4 de proteína, 4 de hidratos, 9 de grasa y 2 de fibra.
+        // Se admite un 15 % de diferencia, o 10 kcal en lo que tiene muy pocas, por los redondeos
+        $calculadas = 4 * $proteinas + 4 * $hidratos + 9 * $grasas + 2 * ($valores['fibra'] ?? 0);
+
+        return abs($kcal - $calculadas) <= max(10, 0.15 * $kcal);
     }
 }

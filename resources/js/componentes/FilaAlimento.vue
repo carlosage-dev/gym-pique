@@ -1,5 +1,5 @@
 <script setup>
-import { numero } from '../kcal';
+import { detalle, numero } from '../kcal';
 
 defineProps({
     alimento: { type: Object, required: true },
@@ -16,7 +16,7 @@ const emit = defineEmits(['elegir']);
             <span class="texto">
                 <span class="nombre">
                     {{ alimento.nombre }}
-                    <span v-if="alimento.preparacion || alimento.marca" class="detalle">{{ alimento.preparacion ?? alimento.marca }}</span>
+                    <span class="detalle">{{ detalle(alimento) }}</span>
                 </span>
                 <span class="valores">
                     <b>{{ numero(alimento.kcal) }} kcal</b> · P {{ numero(alimento.proteinas, 1) }} · H {{ numero(alimento.hidratos, 1) }} · G

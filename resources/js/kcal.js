@@ -125,9 +125,9 @@ export async function borrarComida(id) {
     kcal.comidas = kcal.comidas.filter((comida) => comida.id !== id);
 }
 
-export function buscarProductos(texto) {
-    // encodeURIComponent permite que el texto lleve espacios, tildes o el signo &
-    return api('GET', `/alimentos/productos?buscar=${encodeURIComponent(texto)}`);
+// Con esto se distingue de otro que se llame igual: "a la plancha" o "Danone · 960 g"
+export function detalle({ preparacion, marca, cantidad }) {
+    return preparacion ?? [marca, cantidad].filter(Boolean).join(' · ');
 }
 
 // sumar(alimentos, 'kcal'): los valores son por 100 g, así que se multiplica por los gramos y se divide entre 100
