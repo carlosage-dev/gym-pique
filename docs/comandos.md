@@ -367,7 +367,7 @@ Después, [deshaz la simulación](#deshacer-la-simulación).
 
 ### Ver las series del combo de hoy
 
-En el dropset, la última lleva menos peso. En la superserie, los números de los dos ejercicios se alternan.
+En el dropset, la última lleva menos peso. En cada superserie, los números de los dos ejercicios se alternan.
 
 ```sql
 SELECT numero, nombre, peso_kg, repeticiones
@@ -381,9 +381,10 @@ ORDER BY numero;
 
 ### Oír la alarma sin esperar
 
-En Cronómetro → HIIT, pon 5 s de trabajo y 1 ronda.
+- *Un toque:* en Entreno, desmarca la campana y vuelve a marcarla.
+- *Tres toques:* en Cronómetro → HIIT, pon 5 s de trabajo y 1 ronda.
 
-### Olvidar el combo y las preferencias del cronómetro
+### Olvidar el combo, la campana y las preferencias del cronómetro
 
 No están en la base de datos, sino en el navegador. En la consola (F12), y después recarga. La primera línea quita también
 los demás cambios de hoy (ejercicios añadidos o quitados); las series apuntadas se quedan:

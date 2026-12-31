@@ -33,8 +33,6 @@ function estadoInicial() {
         quitados: [],
         // El combo de la ruleta: sus ejercicios, en orden, y cuáles no estaban ya en la lista de hoy
         combo: { ejercicios: [], nuevos: [] },
-        // El descanso entre ejercicios, si hoy lo ha cambiado (en segundos)
-        descansoEjercicios: null,
         // La cuenta atrás del descanso y qué descanso es
         descanso: { titulo: '', ...nuevaCuenta() },
     };
@@ -44,9 +42,9 @@ export const entreno = reactive(estadoInicial());
 
 // Los cambios de hoy se guardan en el navegador, para no perderlos al recargar la página
 function cambiosDeHoy() {
-    const { ajustes, anadidos, quitados, combo, descansoEjercicios } = entreno;
+    const { ajustes, anadidos, quitados, combo } = entreno;
 
-    return { ajustes, anadidos, quitados, combo, descansoEjercicios };
+    return { ajustes, anadidos, quitados, combo };
 }
 
 watch(
@@ -186,11 +184,6 @@ export function pararDescanso() {
     parar(entreno.descanso);
 }
 
-// El de la rutina, si hoy no lo ha cambiado
-export function descansoEntreEjercicios() {
-    return entreno.descansoEjercicios ?? diaDe(diaDeHoy()).descanso_ejercicios;
-}
-
 export function seriesDeHoy(ejercicioId) {
     return entreno.series.filter((serie) => serie.ejercicio_id === ejercicioId);
 }
@@ -278,20 +271,6 @@ export function quitarDeHoy(ejercicioId) {
 
 export function estaHecho(plan) {
     return seriesDeHoy(plan.ejercicio_id).length >= plan.series_objetivo;
-}
-
-// El que tiene abierto o, si no, el primero sin terminar
-export function ejercicioActual() {
-    const pendientes = planDeHoy().filter((plan) => !estaHecho(plan));
-
-    return pendientes.find((plan) => plan.ejercicio_id === entreno.abierto) ?? pendientes[0];
-}
-
-// "Press banca 3/4": la serie que toca y cuántas son
-export function textoSerie(plan) {
-    const numero = seriesDeHoy(plan.ejercicio_id).length + 1;
-
-    return `${buscarEjercicio(plan.ejercicio_id).nombre} ${numero}/${plan.series_objetivo}`;
 }
 
 // El otro ejercicio de la superserie, si sigue en la lista de hoy

@@ -4,12 +4,12 @@ import { useRouter } from 'vue-router';
 import { mensajeDe } from '../api';
 import { cargarCatalogo } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
+import Campana from '../componentes/Campana.vue';
 import Descanso from '../componentes/Descanso.vue';
 import EjercicioEntreno from '../componentes/EjercicioEntreno.vue';
 import Quitados from '../componentes/Quitados.vue';
 import {
     cargarEntreno,
-    descansoEntreEjercicios,
     diaDeHoy,
     empezarDescanso,
     entreno,
@@ -47,12 +47,19 @@ function abrir(id) {
 
 // Ha apuntado una serie con el botón: empieza el descanso que toque
 function serieHecha(actual) {
+    // La última serie de un dropset va seguida, también dentro de una superserie
+    if (tocaDropset(actual)) {
+        pararDescanso();
+
+        return;
+    }
+
     const pareja = parejaDe(actual);
     const pendiente = pareja && !estaHecho(pareja);
-    const esElPrimero = pareja && plan.value.find((uno) => uno.superserie).ejercicio_id === actual.ejercicio_id;
+    const puesto = (uno) => plan.value.findIndex((otro) => otro.ejercicio_id === uno.ejercicio_id);
 
     // En una superserie, del primero se pasa al segundo sin parar...
-    if (pendiente && esElPrimero) {
+    if (pendiente && puesto(actual) < puesto(pareja)) {
         pararDescanso();
         desplegar(pareja.ejercicio_id);
 
@@ -67,20 +74,13 @@ function serieHecha(actual) {
         return;
     }
 
-    // La última serie de un dropset va seguida
-    if (tocaDropset(actual)) {
-        pararDescanso();
-
-        return;
-    }
-
     if (!estaHecho(actual)) {
         empezarDescanso('Entre series', actual.descanso_objetivo);
 
         return;
     }
 
-    empezarDescanso('Entre ejercicios', descansoEntreEjercicios());
+    empezarDescanso('Entre ejercicios', diaDe(diaDeHoy()).descanso_ejercicios);
     pasarAlSiguiente();
 }
 
@@ -152,6 +152,7 @@ async function terminarYSalir() {
                 </svg>
             </RouterLink>
             <h1>Entreno</h1>
+            <Campana />
         </header>
 
         <Carga :tareas="[cargarCatalogo, cargarRutina, cargarEntreno]">

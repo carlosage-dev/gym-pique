@@ -243,16 +243,19 @@ ganó un músculo parecido que con series normales, en menos tiempo [14].
 
 Todo son **decisiones nuestras**:
 
-- *Qué sale.* Ocho ejercicios al azar de la zona, repartidos por músculo para que no toquen cuatro seguidos de bíceps. El combo son los cuatro que hay desde la flecha, en el sentido de las agujas del reloj.
-- *Glúteo* solo tiene cinco ejercicios propios. La rueda se completa con tres de pierna que lo trabajan como músculo secundario, como la sentadilla.
+- *Qué sale.* En cada tirada, ocho ejercicios al azar de la zona, repartidos por músculo, y uno de ellos se añade a la lista. No se repite ninguno que ya esté.
+- *Glúteo y Cuádriceps* tienen cinco y ocho ejercicios propios. Cuando faltan para llenar la rueda, entran otros de pierna que los trabajan como músculo secundario, como la sentadilla para el glúteo.
 - *Series, repeticiones y peso.* Los de tu rutina si el ejercicio está en ella. Si no, 3 series de 10 con el peso de la última vez.
-- *Superserie.* Los dos primeros: una serie de cada uno sin parar y se descansa después del segundo.
+- *Superseries.* Van por parejas, en el orden de la lista: el 1 con el 2, el 3 con el 4... Se hace una serie de cada uno sin parar y se descansa después del segundo. Si son impares, el último va solo.
+- *Dropset.* En el último de la lista que lleve peso.
 
 ### Avisos
 
-- *El sonido* no es un archivo: lo genera el navegador con la Web Audio API. Las notas las elegimos nosotros.
+- *El sonido* imita un **triángulo** y no es un archivo: lo genera el navegador con la Web Audio API. Un triángulo es una barra de metal doblada, y una barra suelta no vibra a una sola frecuencia, sino a varias a la vez: 1, 2,756 y 5,404 veces la primera [16]. Usamos esas proporciones redondeadas (1, 2,76 y 5,4). Son las de una barra recta, así que es una aproximación.
+- *La nota, el volumen y lo que tarda en apagarse* son decisión nuestra: do de 1.046,5 Hz. Carlos eligió este sonido, el «Suave», entre tres.
+- *Cuántos toques.* Uno en cada cambio del HIIT, tres al terminarlo y uno al acabar el descanso, si la campana de Entreno está marcada.
 - *Las notificaciones no van en el móvil* todavía: casi todos los navegadores de móvil dan error si las manda una página normal, y piden un *service worker* [15]. Llegarán con la PWA.
-- *Con el móvil bloqueado no hay aviso*, porque el navegador duerme la página. Mientras hay una cuenta atrás, la app pide que la pantalla no se apague.
+- *Con el móvil bloqueado no hay aviso*, porque el navegador duerme la página. Mientras hay una cuenta atrás que tiene que avisar, la app pide que la pantalla no se apague.
 
 ## 6. Decisiones nuestras, sin fuente
 
@@ -297,3 +300,4 @@ Todo son **decisiones nuestras**:
 13. Tabata, I. y otros (1996). *Effects of moderate-intensity endurance and high-intensity intermittent training on anaerobic capacity and VO2max*. Medicine & Science in Sports & Exercise, 28(10), 1327-1330. [PubMed](https://pubmed.ncbi.nlm.nih.gov/8897392/)
 14. Sødal, L. K., Kristiansen, E., Larsen, S. y van den Tillaar, R. (2023). *Effects of Drop Sets on Skeletal Muscle Hypertrophy: A Systematic Review and Meta-analysis*. Sports Medicine - Open, 9(1). [Artículo](https://pmc.ncbi.nlm.nih.gov/articles/PMC10390395/)
 15. MDN. [Notification() constructor](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification).
+16. BenZvi, S. (2016). *PHY 103: Physics of Music. Bars and Bells*. University of Rochester. [PDF](https://www.pas.rochester.edu/~sybenzvi/courses/phy103/2016f/phy103_bars_and_bells.pdf)

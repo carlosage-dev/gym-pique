@@ -1,25 +1,31 @@
 import { computed, reactive, watch } from 'vue';
 import { notificar, sonar } from './avisos';
-import { ejercicioActual, entreno, textoSerie } from './entreno';
+import { entreno } from './entreno';
 import { empezar, nuevaCuenta, parar, reloj } from './reloj';
 
 // Nombre con el que se guardan las preferencias en el navegador
 const CLAVE_CRONO = 'pique-crono';
 
+export const MODOS = { hiit: 'HIIT', libre: 'Libre' };
+
 const PREFERENCIAS = {
-    modo: 'descanso',
+    modo: 'hiit',
+    // Cómo avisa el HIIT al terminar: 'alarma' o 'notificacion'
     aviso: 'alarma',
+    // La campana de Entreno: si suena al acabar el descanso
+    alarmaDescanso: true,
     // En segundos. 20 y 10 durante 8 rondas es el protocolo Tabata
     trabajo: 20,
     descanso: 10,
     rondas: 8,
-    // El descanso entre series cuando no hay ningún ejercicio pendiente
-    entreSeries: 90,
 };
 
 function preferenciasGuardadas() {
     try {
-        return { ...PREFERENCIAS, ...JSON.parse(localStorage.getItem(CLAVE_CRONO)) };
+        const guardadas = { ...PREFERENCIAS, ...JSON.parse(localStorage.getItem(CLAVE_CRONO)) };
+
+        // Quien usó la versión anterior puede tener guardado el modo Descanso, que ya no está
+        return guardadas.modo in MODOS ? guardadas : { ...guardadas, modo: PREFERENCIAS.modo };
     } catch {
         return { ...PREFERENCIAS };
     }
@@ -44,7 +50,7 @@ function estadoInicial() {
     };
 }
 
-// El descanso entre series no está aquí: es el mismo del entreno (entreno.descanso)
+// El descanso entre series no está aquí: es del entreno (entreno.descanso)
 export const crono = reactive(estadoInicial());
 
 export function vaciarCrono() {
@@ -108,12 +114,6 @@ function llegaTarde(fin) {
     return !document.hidden && reloj.ahora - fin > 3000;
 }
 
-function avisarDelFin(titulo, texto) {
-    if (preferencias.aviso !== 'notificacion' || !notificar(titulo, texto)) {
-        sonar('fin');
-    }
-}
-
 function revisarDescanso() {
     const { fin } = entreno.descanso;
 
@@ -123,10 +123,8 @@ function revisarDescanso() {
 
     parar(entreno.descanso);
 
-    if (!llegaTarde(fin)) {
-        const actual = ejercicioActual();
-
-        avisarDelFin('Se acabó el descanso', actual ? `Siguiente: ${textoSerie(actual)}` : 'A por la siguiente serie');
+    if (preferencias.alarmaDescanso && !llegaTarde(fin)) {
+        sonar(1);
     }
 }
 
@@ -150,10 +148,10 @@ function revisarHiit() {
     }
 
     // El cambio de fase siempre suena, porque marca el ritmo. El tipo de aviso es para el final
-    if (hiit.fase === 'fin') {
-        avisarDelFin('¡HIIT terminado!', `${preferencias.rondas} rondas completadas`);
-    } else {
-        sonar(hiit.fase);
+    if (hiit.fase !== 'fin') {
+        sonar(1);
+    } else if (preferencias.aviso !== 'notificacion' || !notificar('¡HIIT terminado!', `${preferencias.rondas} rondas completadas`)) {
+        sonar(3);
     }
 }
 
@@ -165,8 +163,14 @@ function avanzar() {
 
 // --- El reloj ---
 
-const hayCuentaAtras = computed(() => entreno.descanso.fin !== null || crono.hiit.cuenta.fin !== null);
-const enMarcha = computed(() => hayCuentaAtras.value || crono.libre.desde !== null);
+const enMarcha = computed(
+    () => entreno.descanso.fin !== null || crono.hiit.cuenta.fin !== null || crono.libre.desde !== null,
+);
+
+// Si hay algo que tiene que avisar al acabar
+const hayQueAvisar = computed(
+    () => (entreno.descanso.fin !== null && preferencias.alarmaDescanso) || crono.hiit.cuenta.fin !== null,
+);
 
 let intervalo = null;
 
@@ -180,9 +184,9 @@ let bloqueo = null;
 let pidiendo = false;
 
 // Con la pantalla apagada la página se duerme y no podría avisar:
-// mientras hay una cuenta atrás, se le pide al móvil que no la apague
+// mientras haya que avisar de algo, se le pide al móvil que no la apague
 async function mantenerPantalla() {
-    if (hayCuentaAtras.value && !document.hidden && !bloqueo && !pidiendo) {
+    if (hayQueAvisar.value && !document.hidden && !bloqueo && !pidiendo) {
         pidiendo = true;
 
         try {
@@ -199,12 +203,12 @@ async function mantenerPantalla() {
     }
 
     // Puede haberse parado mientras se pedía
-    if (!hayCuentaAtras.value) {
+    if (!hayQueAvisar.value) {
         bloqueo?.release();
     }
 }
 
-watch(hayCuentaAtras, mantenerPantalla);
+watch(hayQueAvisar, mantenerPantalla);
 
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {

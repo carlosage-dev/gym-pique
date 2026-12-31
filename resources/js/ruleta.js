@@ -29,18 +29,22 @@ export const ZONAS = {
 };
 
 export const HUECOS = 8;
-const EN_EL_COMBO = 4;
 
 export const ruleta = reactive({
     zona: 'superior',
     superseries: true,
     dropsets: true,
     misPesos: true,
-    // Los ids de los ocho de la rueda y en cuál ha parado
+    // La rueda: los ids de sus ocho ejercicios y en cuál ha parado
     ejercicios: [],
     parada: 0,
-    tirada: 0,
+    // Los ids que han ido saliendo, en orden
+    lista: [],
 });
+
+export function vaciarRuleta() {
+    Object.assign(ruleta, { ejercicios: [], parada: 0, lista: [] });
+}
 
 // Algoritmo de Fisher-Yates: recorre la lista desde el final y cambia cada uno por otro al azar
 function barajar(lista) {
@@ -55,7 +59,7 @@ function barajar(lista) {
     return copia;
 }
 
-// Uno de cada músculo por turnos, para que no salgan cuatro seguidos de bíceps
+// Uno de cada músculo por turnos, para que en la rueda haya de todo
 function repartir(ejercicios) {
     const porMusculo = {};
 
@@ -80,33 +84,59 @@ function repartir(ejercicios) {
     return orden;
 }
 
+// Todos los que valen para la zona. Primero los suyos y después, solo en pierna, los que también la trabajan:
+// de glúteo hay cinco, y con ellos solos no se llenaría la rueda
 function ejerciciosDeZona() {
     const { grupos } = ZONAS[ruleta.zona];
-    const principales = catalogo.ejercicios.filter((ejercicio) => grupos.includes(grupoPrincipal(ejercicio).nombre));
-    const faltan = Math.max(0, HUECOS - principales.length);
+    const esDeLaZona = (grupo) => grupos.includes(grupo.nombre);
 
-    // El glúteo solo tiene cinco: la rueda se completa con otros de pierna que también lo trabajan
+    const principales = catalogo.ejercicios.filter((ejercicio) => esDeLaZona(grupoPrincipal(ejercicio)));
     const secundarios = catalogo.ejercicios.filter(
         (ejercicio) =>
+            !principales.includes(ejercicio) &&
             grupoPrincipal(ejercicio).zona === 'inferior' &&
-            gruposSecundarios(ejercicio).some((grupo) => grupos.includes(grupo.nombre)),
+            gruposSecundarios(ejercicio).some(esDeLaZona),
     );
 
-    return [...principales, ...barajar(secundarios).slice(0, faltan)];
+    return { principales, secundarios };
 }
 
+const estaEnLista = ({ id }) => ruleta.lista.includes(id);
+const noEstaEnLista = (ejercicio) => !estaEnLista(ejercicio);
+
+// Si queda alguno de la zona por salir
+export function quedanEjercicios() {
+    const { principales, secundarios } = ejerciciosDeZona();
+
+    return [...principales, ...secundarios].some(noEstaEnLista);
+}
+
+// Pone ocho ejercicios nuevos en la rueda
+export function prepararRueda() {
+    const { principales, secundarios } = ejerciciosDeZona();
+
+    const libres = [...repartir(principales.filter(noEstaEnLista)), ...barajar(secundarios.filter(noEstaEnLista))];
+    // Si quedan menos de ocho, los huecos se rellenan con los que ya han salido
+    const salidos = barajar([...principales, ...secundarios].filter(estaEnLista));
+
+    ruleta.ejercicios = [...libres, ...salidos].slice(0, HUECOS).map(({ id }) => id);
+    ruleta.parada = 0;
+}
+
+// Gira y devuelve el que ha tocado, que nunca es uno de la lista
 export function girar() {
-    ruleta.ejercicios = repartir(ejerciciosDeZona())
-        .slice(0, HUECOS)
-        .map((ejercicio) => ejercicio.id);
-    ruleta.parada = Math.floor(Math.random() * HUECOS);
-    ruleta.tirada++;
+    prepararRueda();
+
+    const huecos = [...ruleta.ejercicios.keys()].filter((hueco) => !ruleta.lista.includes(ruleta.ejercicios[hueco]));
+
+    ruleta.parada = huecos[Math.floor(Math.random() * huecos.length)];
+
+    return ruleta.ejercicios[ruleta.parada];
 }
 
 export function elegirZonaRuleta(zona) {
     ruleta.zona = zona;
-    ruleta.tirada = 0;
-    girar();
+    prepararRueda();
 }
 
 // Con qué series, repeticiones y peso va: lo de hoy, lo de otro día de tu rutina o, si no, lo normal
@@ -119,26 +149,24 @@ function planPara(id) {
     );
 }
 
-// Los cuatro que hay desde la flecha, en el sentido de las agujas del reloj
+// La lista, con el peso de cada uno y si va en superserie o con dropset
 export function comboActual() {
-    const combo = [];
+    const combo = ruleta.lista.map((id, posicion) => {
+        // Las superseries van por parejas: el 1 con el 2, el 3 con el 4... Si son impares, el último va solo
+        const pareja = ruleta.lista[posicion % 2 === 0 ? posicion + 1 : posicion - 1];
 
-    for (let i = 0; i < EN_EL_COMBO; i++) {
-        const id = ruleta.ejercicios[(ruleta.parada + i) % HUECOS];
-        const plan = planPara(id);
-
-        combo.push({
+        return {
             id,
             ejercicio: buscarEjercicio(id),
             // 0 = no se sabe, o va sin peso
-            peso: pesoDe({ ...plan, sin_peso: false }),
-            superserie: ruleta.superseries && i < 2,
+            peso: pesoDe({ ...planPara(id), sin_peso: false }),
+            pareja: ruleta.superseries ? (pareja ?? null) : null,
             dropset: false,
-        });
-    }
+        };
+    });
 
-    // El dropset va en el último que lleve peso, sin contar los de la superserie: sin peso no hay qué bajar
-    const ultimo = combo.slice(2).findLast(({ ejercicio }) => ejercicio.material !== 'sin_maquina');
+    // El dropset, en el último que lleve peso: sin peso no hay qué bajar
+    const ultimo = combo.findLast(({ ejercicio }) => ejercicio.material !== 'sin_maquina');
 
     if (ruleta.dropsets && ultimo) {
         ultimo.dropset = true;
@@ -178,11 +206,11 @@ export function empezarCombo() {
     const ids = combo.map(({ id }) => id);
     const nuevos = ids.filter((id) => !estaEnHoy(id));
 
-    combo.forEach(({ id, superserie, dropset }, posicion) => {
+    for (const { id, pareja, dropset } of combo) {
         const { series_objetivo, repeticiones_objetivo, peso_objetivo, descanso_objetivo } = planPara(id);
         const hechas = seriesDeHoy(id).length;
         const cambios = {
-            superserie: superserie ? ids[1 - posicion] : null,
+            superserie: pareja,
             dropset,
             sin_peso: !ruleta.misPesos,
             // Si ya lo había hecho hoy, se repite entero. El dropset es una serie más
@@ -196,11 +224,12 @@ export function empezarCombo() {
 
         anadirAHoy(id);
         ajustar(id, cambios);
-    });
+    }
 
     entreno.combo = { ejercicios: ids, nuevos };
     entreno.abierto = ids[0];
     entreno.terminado = false;
+    ruleta.lista = [];
     pararDescanso();
 }
 

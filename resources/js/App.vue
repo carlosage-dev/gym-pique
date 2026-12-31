@@ -8,6 +8,7 @@ import { vaciarCrono } from './crono';
 import { cargarEntreno, entreno, vaciarEntreno } from './entreno';
 import { fechaDeHoy } from './fechas';
 import { cargarComidas, kcal, vaciarKcal } from './kcal';
+import { vaciarRuleta } from './ruleta';
 import { vaciarRutina } from './rutina';
 import { aplicarAcento, sesion } from './sesion';
 import { constancia, revisarLogros, vaciarConstancia } from './tarjetas';
@@ -81,6 +82,7 @@ watch(
             vaciarRutina();
             vaciarEntreno();
             vaciarCrono();
+            vaciarRuleta();
             vaciarKcal();
             vaciarAmigos();
             vaciarConstancia();

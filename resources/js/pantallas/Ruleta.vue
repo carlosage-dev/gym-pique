@@ -6,7 +6,18 @@ import Carga from '../componentes/Carga.vue';
 import Tecnica from '../componentes/Tecnica.vue';
 import { cargarEntreno, kilos } from '../entreno';
 import { cargarRutina } from '../rutina';
-import { HUECOS, ZONAS, comboActual, elegirZonaRuleta, empezarCombo, girar, nombreCorto, ruleta } from '../ruleta';
+import {
+    HUECOS,
+    ZONAS,
+    comboActual,
+    elegirZonaRuleta,
+    empezarCombo,
+    girar,
+    nombreCorto,
+    prepararRueda,
+    quedanEjercicios,
+    ruleta,
+} from '../ruleta';
 
 const OPCIONES = [
     { clave: 'superseries', nombre: 'Superseries' },
@@ -27,7 +38,8 @@ let espera;
 onUnmounted(() => clearTimeout(espera));
 
 const combo = computed(comboActual);
-const faltaDropset = computed(() => ruleta.dropsets && !combo.value.some((uno) => uno.dropset));
+const quedan = computed(quedanEjercicios);
+const faltaDropset = computed(() => ruleta.dropsets && combo.value.length > 0 && !combo.value.some((uno) => uno.dropset));
 
 // Los grados que hay que girar la rueda para que la parada quede debajo de la flecha
 const giro = computed(() => vueltas.value * 360 - (ruleta.parada * GRADOS + GRADOS / 2));
@@ -35,17 +47,20 @@ const giro = computed(() => vueltas.value * 360 - (ruleta.parada * GRADOS + GRAD
 async function cargarRuleta() {
     await Promise.all([cargarCatalogo(), cargarRutina(), cargarEntreno()]);
 
-    // Al volver de otra pantalla sigue la tirada que había
-    if (!ruleta.tirada) {
-        girar();
+    // Al volver de otra pantalla, la rueda sigue como estaba
+    if (!ruleta.ejercicios.length) {
+        prepararRueda();
     }
 }
 
+// Cada tirada añade un ejercicio a la lista
 function tirar() {
-    girar();
+    const id = girar();
 
     // Quien tiene desactivadas las animaciones ve el resultado directamente
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        ruleta.lista.push(id);
+
         return;
     }
 
@@ -53,7 +68,12 @@ function tirar() {
     girando.value = true;
     espera = setTimeout(() => {
         girando.value = false;
+        ruleta.lista.push(id);
     }, DURACION);
+}
+
+function quitar(id) {
+    ruleta.lista = ruleta.lista.filter((otro) => otro !== id);
 }
 
 function textoPeso({ ejercicio, peso }) {
@@ -118,34 +138,46 @@ function empezar() {
                     <span
                         v-for="(id, posicion) in ruleta.ejercicios"
                         :key="posicion"
+                        :class="{ salido: posicion !== ruleta.parada && ruleta.lista.includes(id) }"
                         :style="{ transform: `rotate(${(posicion + 0.5) * GRADOS}deg) translateY(-86px)` }"
                     >
                         {{ nombreCorto(buscarEjercicio(id).nombre) }}
                     </span>
                 </div>
-                <button type="button" class="girar" :disabled="girando" @click="tirar">Girar</button>
+                <button type="button" class="girar" :disabled="girando || !quedan" @click="tirar">Girar</button>
             </div>
+            <p v-if="!quedan" class="ayuda lleno" role="status">
+                Ya tienes todos los de {{ ZONAS[ruleta.zona].nombre }}. Cambia de zona o quita alguno.
+            </p>
 
             <section class="tarjeta" aria-live="polite" :aria-busy="girando">
                 <div class="cabecera">
                     <h2>Tu combo</h2>
-                    <span class="ayuda">{{ ZONAS[ruleta.zona].nombre }} · tirada {{ ruleta.tirada }}</span>
+                    <span v-if="combo.length" class="ayuda">{{ combo.length }} {{ combo.length === 1 ? 'ejercicio' : 'ejercicios' }}</span>
                 </div>
-                <ol :class="{ girando }">
-                    <li v-for="(uno, posicion) in combo" :key="uno.id">
+                <p v-if="!combo.length" class="ayuda">Gira la rueda: cada tirada añade aquí un ejercicio.</p>
+                <ol v-else>
+                    <li v-for="(uno, posicion) in combo" :key="uno.id" :class="{ unido: uno.pareja && posicion % 2 }">
                         <span class="numero">{{ posicion + 1 }}</span>
-                        <span class="nombre">{{ girando ? '…' : uno.ejercicio.nombre }}</span>
-                        <template v-if="!girando">
-                            <Tecnica v-if="uno.superserie">Superserie</Tecnica>
-                            <Tecnica v-if="uno.dropset">Dropset</Tecnica>
-                            <span class="peso">{{ textoPeso(uno) }}</span>
-                        </template>
+                        <div class="datos">
+                            <span class="nombre">{{ uno.ejercicio.nombre }}</span>
+                            <span class="detalle">
+                                <span class="ayuda">{{ textoPeso(uno) }}</span>
+                                <Tecnica v-if="uno.pareja">Superserie</Tecnica>
+                                <Tecnica v-if="uno.dropset">Dropset</Tecnica>
+                            </span>
+                        </div>
+                        <button type="button" :aria-label="`Quitar ${uno.ejercicio.nombre}`" @click="quitar(uno.id)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
+                        </button>
                     </li>
                 </ol>
-                <p v-if="faltaDropset && !girando" class="ayuda">Sin dropset: los dos últimos van sin peso.</p>
+                <p v-if="faltaDropset" class="ayuda">Sin dropset: ninguno lleva peso.</p>
             </section>
 
-            <button type="button" class="boton" :disabled="girando" @click="empezar">
+            <button type="button" class="boton" :disabled="girando || !combo.length" @click="empezar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M7 4l13 8-13 8z" />
                 </svg>
@@ -308,6 +340,15 @@ button {
     color: #0b0b0c;
 }
 
+/* Los que ya están en la lista: siguen en la rueda para llenarla, pero no pueden tocar */
+.rueda .salido {
+    opacity: 0.35;
+}
+
+.lleno {
+    text-align: center;
+}
+
 .girar {
     position: absolute;
     top: 87px;
@@ -337,41 +378,65 @@ h2 {
 }
 
 li {
+    position: relative;
     display: flex;
-    align-items: center;
     gap: 8px;
-    min-height: 38px;
-    padding: 3px 0;
+    padding: 10px 40px 10px 0;
     border-top: 1px solid #222226;
 }
 
-ol.girando {
+/* El segundo de una superserie va pegado al primero, para que se vea que son pareja */
+.unido {
+    padding-top: 0;
+    border-top: 0;
+}
+
+/* La cruz, arriba a la derecha. Mide 44 px para acertar con el dedo */
+li button {
+    position: absolute;
+    top: 0;
+    right: -12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
     color: #a3a3a8;
+}
+
+.unido button {
+    top: -10px;
 }
 
 .numero {
     flex: none;
-    width: 14px;
+    width: 16px;
     font-family: var(--fuente-titulos);
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 700;
+    line-height: 1.1;
     color: var(--acento);
 }
 
-.nombre {
+.datos {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    gap: 5px;
     min-width: 0;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.25;
 }
 
-.peso {
-    flex: none;
-    max-width: 56px;
-    font-size: 12px;
-    text-align: right;
-    color: #c9c9ce;
+.nombre {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.detalle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
