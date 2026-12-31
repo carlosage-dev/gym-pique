@@ -69,5 +69,9 @@ button {
     font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.02em;
+    /* En móviles estrechos no caben los dos músculos seguidos: van uno debajo del otro */
+    max-width: 100%;
+    line-height: 1.1;
+    text-align: center;
 }
 </style>

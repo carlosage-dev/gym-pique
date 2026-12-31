@@ -9,14 +9,18 @@ import EjercicioEntreno from '../componentes/EjercicioEntreno.vue';
 import Quitados from '../componentes/Quitados.vue';
 import {
     cargarEntreno,
+    descansoEntreEjercicios,
     diaDeHoy,
     empezarDescanso,
     entreno,
     estaHecho,
     estaTerminado,
     kilos,
+    pararDescanso,
+    parejaDe,
     planDeHoy,
     terminarEntreno,
+    tocaDropset,
 } from '../entreno';
 import { cargarRutina, diaDe, tituloDia } from '../rutina';
 
@@ -43,19 +47,46 @@ function abrir(id) {
 
 // Ha apuntado una serie con el botón: empieza el descanso que toque
 function serieHecha(actual) {
+    const pareja = parejaDe(actual);
+    const pendiente = pareja && !estaHecho(pareja);
+    const esElPrimero = pareja && plan.value.find((uno) => uno.superserie).ejercicio_id === actual.ejercicio_id;
+
+    // En una superserie, del primero se pasa al segundo sin parar...
+    if (pendiente && esElPrimero) {
+        pararDescanso();
+        desplegar(pareja.ejercicio_id);
+
+        return;
+    }
+
+    // ...y después del segundo se descansa y se vuelve al primero
+    if (pendiente) {
+        empezarDescanso('Entre series', actual.descanso_objetivo);
+        desplegar(pareja.ejercicio_id);
+
+        return;
+    }
+
+    // La última serie de un dropset va seguida
+    if (tocaDropset(actual)) {
+        pararDescanso();
+
+        return;
+    }
+
     if (!estaHecho(actual)) {
         empezarDescanso('Entre series', actual.descanso_objetivo);
 
         return;
     }
 
-    empezarDescanso('Entre ejercicios', diaDe(diaDeHoy()).descanso_ejercicios);
+    empezarDescanso('Entre ejercicios', descansoEntreEjercicios());
     pasarAlSiguiente();
 }
 
 // Ha marcado el ejercicio entero con el círculo: va por libre, así que no hay cuenta atrás
 function marcado(actual) {
-    entreno.descanso.fin = null;
+    pararDescanso();
 
     // Solo se despliega el siguiente si tenía abierto el que acaba de marcar
     if (abierto.value === actual.ejercicio_id || plan.value.every(estaHecho)) {
@@ -75,18 +106,22 @@ async function pasarAlSiguiente() {
 
     // No queda ninguno: entreno terminado, y ya no hace falta descansar
     if (!siguiente) {
-        entreno.descanso.fin = null;
+        pararDescanso();
         entreno.abierto = null;
         await terminar();
 
         return;
     }
 
-    entreno.abierto = siguiente.ejercicio_id;
+    desplegar(siguiente.ejercicio_id);
+}
+
+async function desplegar(id) {
+    entreno.abierto = id;
 
     // Se espera a que se despliegue para llevarlo al centro de la pantalla
     await nextTick();
-    document.getElementById(`ejercicio-${siguiente.ejercicio_id}`)?.scrollIntoView({ block: 'center' });
+    document.getElementById(`ejercicio-${id}`)?.scrollIntoView({ block: 'center' });
 }
 
 async function terminar() {

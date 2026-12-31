@@ -10,6 +10,7 @@ import QuitarDeHoy from '../componentes/QuitarDeHoy.vue';
 import Racha from '../componentes/Racha.vue';
 import SubirPeso from '../componentes/SubirPeso.vue';
 import {
+    ajustar,
     cargarEntreno,
     diaDeHoy,
     entreno,
@@ -24,8 +25,13 @@ import {
     terminarEntreno,
 } from '../entreno';
 import { DIAS, fechaDeHoy } from '../fechas';
-import { cargarRutina, diaDe, planificarPeso, rutina, tituloDia } from '../rutina';
+import { cargarRutina, diaDe, estaEnDia, planificarPeso, rutina, tituloDia } from '../rutina';
 import { iniciales } from '../sesion';
+
+const ACCESOS = [
+    { ruta: '/ruleta', nombre: 'Ruleta', icono: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4' },
+    { ruta: '/crono', nombre: 'Crono', icono: 'M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l3 2M9 2h6' },
+];
 
 const router = useRouter();
 const error = ref('');
@@ -65,6 +71,15 @@ async function intentar(accion) {
         await accion();
     } catch (fallo) {
         error.value = mensajeDe(fallo);
+    }
+}
+
+// Si no es de la rutina de hoy (añadido o de la ruleta), el peso nuevo vale solo para hoy
+function subirPeso(uno, peso) {
+    if (estaEnDia(dia.value, uno.ejercicio_id)) {
+        intentar(() => planificarPeso(dia.value, uno.ejercicio_id, peso));
+    } else {
+        ajustar(uno.ejercicio_id, { peso_objetivo: peso });
     }
 }
 
@@ -128,7 +143,7 @@ function terminarElDeAyer() {
                         <SubirPeso
                             v-if="!estaHecho(uno) && pesoRecomendado(uno)"
                             :peso="pesoRecomendado(uno)"
-                            :al-subir="(peso) => intentar(() => planificarPeso(dia, uno.ejercicio_id, peso))"
+                            :al-subir="(peso) => subirPeso(uno, peso)"
                         />
                         <QuitarDeHoy
                             v-if="!estaHecho(uno)"
@@ -158,6 +173,15 @@ function terminarElDeAyer() {
             <Quitados />
 
             <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+            <div class="accesos">
+                <RouterLink v-for="acceso in ACCESOS" :key="acceso.ruta" :to="acceso.ruta">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path :d="acceso.icono" />
+                    </svg>
+                    {{ acceso.nombre }}
+                </RouterLink>
+            </div>
         </Carga>
     </div>
 </template>
@@ -231,6 +255,29 @@ li a {
 
 li .ayuda {
     font-variant-numeric: tabular-nums;
+}
+
+.accesos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.accesos a {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #161618;
+    font-family: var(--fuente-titulos);
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.accesos svg {
+    color: var(--acento);
 }
 
 .texto {

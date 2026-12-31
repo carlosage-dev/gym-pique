@@ -2,6 +2,7 @@ import { reactive, watch } from 'vue';
 import { api } from './api';
 import { buscarEjercicio } from './catalogo';
 import { diaDeLaSemana, fechaDeHoy } from './fechas';
+import { empezar, nuevaCuenta, parar } from './reloj';
 import { OBJETIVO_INICIAL, diaDe, estaEnDia } from './rutina';
 import { sesion } from './sesion';
 
@@ -24,23 +25,34 @@ function estadoInicial() {
         faltaPeso: null,
         // Lo que cambia sobre la marcha, solo para este entreno:
         // { id del ejercicio: { series_objetivo: 2, descanso_objetivo: 60, marcadas: [...] } }
+        // Con el combo de la ruleta, también superserie (id de la pareja), dropset y sin_peso
         ajustes: {},
         // Ejercicios que ha añadido hoy y que no están en su rutina
         anadidos: [],
         // Ejercicios de su rutina que hoy no va a hacer
         quitados: [],
-        // La cuenta atrás: qué descanso es, cuándo acaba y cuánto dura, en milisegundos
-        descanso: { titulo: '', fin: null, duracion: 0 },
+        // El combo de la ruleta: sus ejercicios, en orden, y cuáles no estaban ya en la lista de hoy
+        combo: { ejercicios: [], nuevos: [] },
+        // El descanso entre ejercicios, si hoy lo ha cambiado (en segundos)
+        descansoEjercicios: null,
+        // La cuenta atrás del descanso y qué descanso es
+        descanso: { titulo: '', ...nuevaCuenta() },
     };
 }
 
 export const entreno = reactive(estadoInicial());
 
 // Los cambios de hoy se guardan en el navegador, para no perderlos al recargar la página
+function cambiosDeHoy() {
+    const { ajustes, anadidos, quitados, combo, descansoEjercicios } = entreno;
+
+    return { ajustes, anadidos, quitados, combo, descansoEjercicios };
+}
+
 watch(
-    () => [entreno.ajustes, entreno.anadidos, entreno.quitados],
-    ([ajustes, anadidos, quitados]) => {
-        const datos = { usuario: sesion.usuario?.id, fecha: entreno.fecha, ajustes, anadidos, quitados };
+    cambiosDeHoy,
+    (cambios) => {
+        const datos = { usuario: sesion.usuario?.id, fecha: entreno.fecha, ...cambios };
 
         try {
             localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(datos));
@@ -53,18 +65,12 @@ watch(
 
 // Solo valen si son del mismo usuario y del mismo entreno
 function cambiosGuardados(fecha) {
-    const nada = { ajustes: {}, anadidos: [], quitados: [] };
-
     try {
-        const datos = JSON.parse(localStorage.getItem(CLAVE_AJUSTES));
+        const { usuario, fecha: guardada, ...cambios } = JSON.parse(localStorage.getItem(CLAVE_AJUSTES));
 
-        if (datos?.usuario !== sesion.usuario?.id || datos?.fecha !== fecha) {
-            return nada;
-        }
-
-        return { ajustes: datos.ajustes, anadidos: datos.anadidos ?? [], quitados: datos.quitados ?? [] };
+        return usuario === sesion.usuario?.id && guardada === fecha ? cambios : {};
     } catch {
-        return nada;
+        return {};
     }
 }
 
@@ -103,7 +109,7 @@ export async function terminarEntreno() {
     await api('POST', '/entreno/terminar', { fecha: entreno.fecha });
 
     entreno.terminado = true;
-    entreno.descanso.fin = null;
+    pararDescanso();
 }
 
 export async function guardarSerie(datos) {
@@ -163,7 +169,24 @@ export async function desmarcarHecho(plan) {
 }
 
 export function empezarDescanso(titulo, segundos) {
-    entreno.descanso = { titulo, fin: Date.now() + segundos * 1000, duracion: segundos * 1000 };
+    // Se puede poner a cero, para quien no quiere cuenta atrás
+    if (segundos <= 0) {
+        pararDescanso();
+
+        return;
+    }
+
+    entreno.descanso.titulo = titulo;
+    empezar(entreno.descanso, segundos);
+}
+
+export function pararDescanso() {
+    parar(entreno.descanso);
+}
+
+// El de la rutina, si hoy no lo ha cambiado
+export function descansoEntreEjercicios() {
+    return entreno.descansoEjercicios ?? diaDe(diaDeHoy()).descanso_ejercicios;
 }
 
 export function seriesDeHoy(ejercicioId) {
@@ -201,8 +224,13 @@ export function planDeHoy() {
         }
     }
 
+    // El combo de la ruleta va delante, en su orden
+    const { ejercicios } = entreno.combo;
+    const delCombo = ejercicios.map((id) => plan.find((uno) => uno.ejercicio_id === id)).filter(Boolean);
+    const resto = plan.filter((uno) => !ejercicios.includes(uno.ejercicio_id));
+
     // Encima del plan van los ajustes de hoy
-    return plan.map((uno) => ({ ...uno, ...entreno.ajustes[uno.ejercicio_id] }));
+    return [...delCombo, ...resto].map((uno) => ({ ...uno, ...entreno.ajustes[uno.ejercicio_id] }));
 }
 
 export function estaEnHoy(ejercicioId) {
@@ -230,7 +258,7 @@ export function quitarDeHoy(ejercicioId) {
     // Con series apuntadas no desaparece: se da por acabado con las que lleva
     if (hechas) {
         ajustar(ejercicioId, { series_objetivo: hechas });
-        entreno.descanso.fin = null;
+        pararDescanso();
 
         return;
     }
@@ -250,6 +278,30 @@ export function estaHecho(plan) {
     return seriesDeHoy(plan.ejercicio_id).length >= plan.series_objetivo;
 }
 
+// El que tiene abierto o, si no, el primero sin terminar
+export function ejercicioActual() {
+    const pendientes = planDeHoy().filter((plan) => !estaHecho(plan));
+
+    return pendientes.find((plan) => plan.ejercicio_id === entreno.abierto) ?? pendientes[0];
+}
+
+// "Press banca 3/4": la serie que toca y cuántas son
+export function textoSerie(plan) {
+    const numero = seriesDeHoy(plan.ejercicio_id).length + 1;
+
+    return `${buscarEjercicio(plan.ejercicio_id).nombre} ${numero}/${plan.series_objetivo}`;
+}
+
+// El otro ejercicio de la superserie, si sigue en la lista de hoy
+export function parejaDe(plan) {
+    return plan.superserie ? planDeHoy().find((uno) => uno.ejercicio_id === plan.superserie) : undefined;
+}
+
+// En un dropset, la última serie es la que va con menos peso
+export function tocaDropset(plan, numero = seriesDeHoy(plan.ejercicio_id).length) {
+    return Boolean(plan.dropset) && numero > 0 && numero === plan.series_objetivo - 1;
+}
+
 // Lo ha dado por acabado y no ha añadido nada después
 export function estaTerminado() {
     return entreno.terminado && !entreno.anadidos.some(sePuedeQuitar);
@@ -258,22 +310,38 @@ export function estaTerminado() {
 // Lo previsto para una serie: lo planificado en la rutina o, si no hay peso, lo de la última vez.
 // Un peso '' significa que no se sabe
 function previsto(plan, numero) {
-    const { ejercicio_id, peso_objetivo, repeticiones_objetivo } = plan;
+    const { ejercicio_id, peso_objetivo, repeticiones_objetivo, sin_peso } = plan;
+    const desconocido = {
+        peso_kg: buscarEjercicio(ejercicio_id).material === 'sin_maquina' ? 0 : '',
+        repeticiones: repeticiones_objetivo,
+    };
+
+    // Combo de la ruleta sin "Mis pesos": lo decide él
+    if (sin_peso) {
+        return desconocido;
+    }
 
     if (peso_objetivo !== null) {
         return { peso_kg: peso_objetivo, repeticiones: repeticiones_objetivo };
     }
 
-    return (
-        seriesAnteriores(ejercicio_id)[numero] ?? {
-            peso_kg: buscarEjercicio(ejercicio_id).material === 'sin_maquina' ? 0 : '',
-            repeticiones: repeticiones_objetivo,
-        }
-    );
+    return seriesAnteriores(ejercicio_id)[numero] ?? desconocido;
+}
+
+// Un 20 % menos, redondeado a un peso que haya en el gimnasio: 70 -> 55
+function pesoDropset(peso) {
+    const paso = peso < 10 ? 1 : 2.5;
+    const bajado = Math.round((peso * 0.8) / paso) * paso;
+
+    return Math.max(paso, Math.min(bajado, peso - paso));
 }
 
 // Con qué se rellena una serie, sabiendo cuál ha sido la anterior de hoy
 export function propuesta(plan, numero, previa) {
+    if (previa?.peso_kg > 0 && tocaDropset(plan, numero)) {
+        return { peso_kg: pesoDropset(previa.peso_kg), repeticiones: plan.repeticiones_objetivo };
+    }
+
     const siguiente = previsto(plan, numero);
 
     // Si en la anterior cambió el peso previsto, se sigue con el nuevo
@@ -286,7 +354,9 @@ export function propuesta(plan, numero, previa) {
 
 // El planificado o, si no hay, el máximo de la última vez. 0 = sin peso
 export function pesoDe(plan) {
-    return plan.peso_objetivo ?? Math.max(0, ...ultimasSeries(plan.ejercicio_id).map((serie) => serie.peso_kg));
+    const series = plan.sin_peso ? seriesDeHoy(plan.ejercicio_id) : ultimasSeries(plan.ejercicio_id);
+
+    return (plan.sin_peso ? null : plan.peso_objetivo) ?? Math.max(0, ...series.map((serie) => serie.peso_kg));
 }
 
 // Cuánto conviene subir, según el material y el peso
@@ -313,7 +383,7 @@ export function pesoRecomendado(plan) {
     const minimo = Math.max(12, plan.repeticiones_objetivo);
     const sobrado = series.every((serie) => serie.peso_kg > 0 && serie.repeticiones >= minimo);
 
-    if (series.length < plan.series_objetivo || !sobrado) {
+    if (plan.sin_peso || series.length < plan.series_objetivo || !sobrado) {
         return null;
     }
 

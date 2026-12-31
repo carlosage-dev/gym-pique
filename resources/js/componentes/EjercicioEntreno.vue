@@ -10,17 +10,20 @@ import {
     estaHecho,
     guardarSerie,
     kilos,
+    parejaDe,
     pesoRecomendado,
     propuesta,
     resumenSeries,
     seriesAnteriores,
     seriesDeHoy,
+    tocaDropset,
 } from '../entreno';
 import { estaEnDia, planificarPeso } from '../rutina';
 import Circulo from './Circulo.vue';
 import Contador from './Contador.vue';
 import QuitarDeHoy from './QuitarDeHoy.vue';
 import SubirPeso from './SubirPeso.vue';
+import Tecnica from './Tecnica.vue';
 
 const props = defineProps({
     plan: { type: Object, required: true },
@@ -34,6 +37,7 @@ const ejercicio = computed(() => buscarEjercicio(props.plan.ejercicio_id));
 const hechas = computed(() => seriesDeHoy(props.plan.ejercicio_id));
 const anteriores = computed(() => seriesAnteriores(props.plan.ejercicio_id));
 const hecho = computed(() => estaHecho(props.plan));
+const pareja = computed(() => parejaDe(props.plan));
 const recomendado = computed(() => (hechas.value.length ? null : pesoRecomendado(props.plan)));
 
 const nueva = reactive({ peso_kg: '', repeticiones: '' });
@@ -108,7 +112,11 @@ function guardar() {
             />
             <button type="button" class="titulo" :aria-expanded="abierto" @click="emit('abrir')">
                 <span class="nombre">{{ ejercicio.nombre }}</span>
-                <span class="ayuda">{{ hechas.length }}/{{ plan.series_objetivo }} series</span>
+                <span class="ayuda estado">
+                    {{ hechas.length }}/{{ plan.series_objetivo }} series
+                    <Tecnica v-if="pareja">Superserie</Tecnica>
+                    <Tecnica v-if="plan.dropset">Dropset</Tecnica>
+                </span>
             </button>
             <SubirPeso v-if="recomendado" :peso="recomendado" :al-subir="subirPeso" />
             <QuitarDeHoy v-if="!hecho" :plan="plan" :nombre="ejercicio.nombre" @quitado="emit('quitado')" />
@@ -122,6 +130,13 @@ function guardar() {
                 <template v-if="plan.peso_objetivo"> · {{ kilos(plan.peso_objetivo) }}</template>
                 <template v-if="anteriores.length"> · Última vez: {{ resumenSeries(anteriores) }}</template>
             </p>
+
+            <p v-if="pareja && !hecho" class="ayuda">
+                Superserie con {{ buscarEjercicio(pareja.ejercicio_id).nombre }}: una serie de cada uno sin parar y descansas
+                después de los dos.
+            </p>
+            <p v-if="tocaDropset(plan)" class="ayuda">Dropset: baja el peso y sigue sin descansar hasta que no puedas más.</p>
+            <p v-else-if="plan.dropset && !hecho" class="ayuda">La última serie es el dropset: con menos peso y sin descansar.</p>
 
             <ol v-if="hechas.length">
                 <li v-for="(serie, indice) in hechas" :key="serie.id">
@@ -187,6 +202,13 @@ function guardar() {
 .nombre {
     font-size: 15px;
     font-weight: 600;
+}
+
+.estado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
 }
 
 .hecho .nombre {

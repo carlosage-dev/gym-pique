@@ -13,15 +13,11 @@ export const OBJETIVO_INICIAL = {
 
 const DIA_VACIO = { nombre: null, descanso_ejercicios: 120, ejercicios: [] };
 
-// Grupos que se resumen con otro nombre en el título del día
+// Grupos que se resumen con otro nombre en el título del día. Los de la pierna salen cada uno con el suyo
 const ZONAS = {
     'Espalda alta': 'Espalda',
     'Espalda baja': 'Espalda',
     Hombros: 'Hombro',
-    Cuádriceps: 'Pierna',
-    Glúteo: 'Pierna',
-    Femoral: 'Pierna',
-    Gemelos: 'Pierna',
 };
 
 function estadoInicial() {
@@ -118,7 +114,8 @@ export function etiquetaDia(numero) {
     return (
         zonasDe(numero)
             .map((zona) => zona.slice(0, 3).toUpperCase())
-            .join('·') || 'DESC'
+            // \u200b es un espacio invisible: por ahí se puede partir la línea
+            .join('·\u200b') || 'DESC'
     );
 }
 

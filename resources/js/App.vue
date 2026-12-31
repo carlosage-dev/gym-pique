@@ -2,7 +2,9 @@
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { amigos, cargarAmigos, vaciarAmigos } from './amigos';
+import { prepararSonido } from './avisos';
 import NuevoLogro from './componentes/NuevoLogro.vue';
+import { vaciarCrono } from './crono';
 import { cargarEntreno, entreno, vaciarEntreno } from './entreno';
 import { cargarComidas, kcal, vaciarKcal } from './kcal';
 import { vaciarRutina } from './rutina';
@@ -45,6 +47,9 @@ watch(
 
 // Al volver a la app (o desbloquear el móvil) puede que ya sea otro día
 onMounted(() => {
+    // Hasta que no se toca la página, el navegador no deja que suene nada
+    document.addEventListener('click', prepararSonido);
+
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && entreno.fecha) {
             // Si no hay conexión no pasa nada: se quedan los datos que había
@@ -81,6 +86,7 @@ watch(
         if (!usuario) {
             vaciarRutina();
             vaciarEntreno();
+            vaciarCrono();
             vaciarKcal();
             vaciarAmigos();
             vaciarConstancia();

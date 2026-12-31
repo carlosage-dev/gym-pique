@@ -3,7 +3,7 @@
 Aquí está el origen de cada fórmula y cada número que usa la app. Separa lo que tiene una
 fuente detrás de lo que es una decisión nuestra, para no confundir una cosa con otra.
 
-Las webs se consultaron el 30 de diciembre de 2026.
+Las webs se consultaron el 30 y el 31 de diciembre de 2026.
 
 ## Resumen
 
@@ -13,6 +13,9 @@ Las webs se consultaron el 30 de diciembre de 2026.
 | Contar 12 repeticiones como máximo | Decisión nuestra, apoyada en estudios | `app/Services/Fuerza.php`, constante `RM` |
 | Nivel avanzado de cada ejercicio (100 %) | Tablas de Strength Level | `database/catalogo/ejercicios.php`, campo `referencia` |
 | Sugerir subir el peso | Recomendación del ACSM, adaptada | `entreno.js`, `pesoRecomendado` y `salto` |
+| HIIT de 20 s, 10 s y 8 rondas | Protocolo Tabata | `crono.js`, constante `PREFERENCIAS` |
+| Bajar un 20 % en el dropset | Lo habitual en los estudios, adaptado | `entreno.js`, `pesoDropset` |
+| Ruleta y superseries | Decisiones nuestras | `ruleta.js`, `Entreno.vue` |
 | Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `app/Services/Constancia.php`, `rutina.js` |
 | Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
 | Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `app/Services/Constancia.php`, `resources/js/tarjetas/` |
@@ -210,7 +213,48 @@ Los productos sí se quedan en la tabla `alimentos`, sin relación con quién lo
 C, D y B12. Casi todos los alimentos comunes tienen el dato; en los productos falta a menudo, porque no es
 obligatorio ponerlo en la etiqueta.
 
-## 5. Decisiones nuestras, sin fuente
+## 5. Cronómetro y ruleta
+
+### HIIT: 20 segundos, 10 segundos, 8 rondas
+
+**Fuente.** Es el protocolo Tabata. En el estudio de 1996 eran **siete u ocho** series de 20 segundos con 10 de
+descanso, en bicicleta y a una intensidad de alrededor del 170 % del consumo máximo de oxígeno, hasta agotarse [13].
+
+**Qué hay que saber.** Los números son solo con lo que empieza el cronómetro: se pueden cambiar. Lo que consiguieron en
+el estudio depende de esa intensidad, no solo de los tiempos. La app no la mide ni promete esos resultados.
+
+**Decisiones nuestras.** Los límites (de 5 a 120 segundos y de 1 a 30 rondas) salen del prototipo de Carlos. Después de
+la última ronda no hay descanso: 8 rondas de 20 y 10 son 3:50, no 4:00.
+
+### Dropset
+
+**Fuente.** Un dropset es llegar al fallo, bajar el peso y seguir sin descansar. Una revisión de 2023 dice que lo normal es bajar
+**entre un 20 y un 25 %**, y en la mayoría de los estudios que reúne se bajaba alrededor de un 20 %. Con dropsets se
+ganó un músculo parecido que con series normales, en menos tiempo [14].
+
+**Cómo lo aplicamos.** Son **decisiones nuestras**:
+
+- *Una sola bajada*, en una serie de más al final del ejercicio.
+- *Un 20 % menos*, redondeado a 2,5 kg (a 1 kg por debajo de 10). Ejemplo: 70 × 0,8 = 56 → **55 kg**. Con pesos pequeños el redondeo se nota más: de 10 kg pasa a 7,5. Se puede cambiar antes de apuntarla.
+- *Los ejercicios sin máquina no llevan dropset*, porque no hay peso que bajar.
+- *Se guarda como una serie normal.* Por eso, si en ella haces menos de 12 repeticiones, la próxima vez no saldrá la sugerencia de subir peso en ese ejercicio.
+
+### Ruleta
+
+Todo son **decisiones nuestras**:
+
+- *Qué sale.* Ocho ejercicios al azar de la zona, repartidos por músculo para que no toquen cuatro seguidos de bíceps. El combo son los cuatro que hay desde la flecha, en el sentido de las agujas del reloj.
+- *Glúteo* solo tiene cinco ejercicios propios. La rueda se completa con tres de pierna que lo trabajan como músculo secundario, como la sentadilla.
+- *Series, repeticiones y peso.* Los de tu rutina si el ejercicio está en ella. Si no, 3 series de 10 con el peso de la última vez.
+- *Superserie.* Los dos primeros: una serie de cada uno sin parar y se descansa después del segundo.
+
+### Avisos
+
+- *El sonido* no es un archivo: lo genera el navegador con la Web Audio API. Las notas las elegimos nosotros.
+- *Las notificaciones no van en el móvil* todavía: casi todos los navegadores de móvil dan error si las manda una página normal, y piden un *service worker* [15]. Llegarán con la PWA.
+- *Con el móvil bloqueado no hay aviso*, porque el navegador duerme la página. Mientras hay una cuenta atrás, la app pide que la pantalla no se apague.
+
+## 6. Decisiones nuestras, sin fuente
 
 - **Zonas del hexágono.** Espalda junta la alta y la baja. Pierna junta cuádriceps, glúteo y femoral; los gemelos no cuentan. Tampoco antebrazo ni abdomen.
 - **Racha.** Entrenos seguidos sin saltarte un día de tu rutina actual. Los descansos no la cortan; siete días sin entrenar, sí. La semana de descanso también la salva.
@@ -224,11 +268,12 @@ obligatorio ponerlo en la etiqueta.
 - **Logros de constancia.** Días desde el primer entreno de la racha actual, sin saltarse ningún día de la rutina: 14 (2 semanas), 28 (4 semanas), 90 (3 meses), 180 (6 meses) y 365 (1 año). Quien empieza un lunes cumple las 2 semanas el lunes 14 días después. Un logro conseguido se guarda y ya no se pierde.
 - **Tarjetas del ranking.** 25 dibujos originales, hechos para la app: no copian personajes, marcas ni personas reales. 14 son gratis, 4 se ganan con 2 semanas, 4 con 4 semanas y las tres últimas con 3 meses, 6 meses y 1 año. El martillo de *Runas* sigue la forma de los amuletos vikingos y las letras son del alfabeto rúnico antiguo; la fórmula de *Molécula* es la de la creatina (C₄H₉N₃O₂).
 - **Entreno en curso.** El de anoche sigue abierto si la última serie es de hace menos de 3 horas.
+- **Título del día en la rutina.** Los dos grupos musculares con más ejercicios, si no le pones nombre. En pierna sale el músculo (cuádriceps, glúteo, femoral o gemelos).
 - **Duración aproximada del día.** 40 segundos por serie, más los descansos planificados.
 - **Valores al añadir un ejercicio.** 3 series de 10, con 1:30 entre series y 2:00 entre ejercicios.
 - **Técnica y músculos secundarios de los 74 ejercicios.** Los redactó Claude con conocimientos generales, sin copiar de ninguna web y sin revisión de un profesional. Conviene que los revise alguien que sepa.
 
-## 6. Otros recursos
+## 7. Otros recursos
 
 - **Tipografías**: [Barlow Condensed](https://fonts.bunny.net/family/barlow-condensed) e Inter, con licencia libre OFL 1.1, descargadas de Bunny Fonts.
 - **Render**: [render.yaml](https://render.com/docs/blueprint-spec), [plan gratis](https://render.com/docs/faq) e [IP real del visitante](https://render.com/articles/host-pocketbase-on-render), que se usa para limitar los intentos de login.
@@ -248,3 +293,6 @@ obligatorio ponerlo en la etiqueta.
 10. Reglamento (UE) 1169/2011, anexo XIV: factores de conversión para calcular la energía. [BOE](https://www.boe.es/doue/2011/304/L00018-00063.pdf)
 11. Open Food Facts. [Descarga de todos los datos](https://world.openfoodfacts.org/data). Se actualiza cada noche.
 12. Open Data Commons. [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+13. Tabata, I. y otros (1996). *Effects of moderate-intensity endurance and high-intensity intermittent training on anaerobic capacity and VO2max*. Medicine & Science in Sports & Exercise, 28(10), 1327-1330. [PubMed](https://pubmed.ncbi.nlm.nih.gov/8897392/)
+14. Sødal, L. K., Kristiansen, E., Larsen, S. y van den Tillaar, R. (2023). *Effects of Drop Sets on Skeletal Muscle Hypertrophy: A Systematic Review and Meta-analysis*. Sports Medicine - Open, 9(1). [Artículo](https://pmc.ncbi.nlm.nih.gov/articles/PMC10390395/)
+15. MDN. [Notification() constructor](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification).

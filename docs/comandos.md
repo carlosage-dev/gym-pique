@@ -3,7 +3,7 @@
 Guía para probar cosas en local sin esperar semanas: desbloquear tarjetas, simular entrenos, crear amigos, llenar el día de kcal...
 
 > **Solo en local.** En la web los datos son de verdad y no hay botón de deshacer. Antes de probar algo
-> que borre, haz una [copia de seguridad](#8-copia-de-seguridad).
+> que borre, haz una [copia de seguridad](#9-copia-de-seguridad).
 
 ## 1. Dónde se escriben
 
@@ -331,7 +331,69 @@ Esto hace la búsqueda del botón desde PowerShell. Si falla, enseña el motivo:
 docker compose exec app php artisan tinker --execute="dump((new App\Services\OpenFoodFacts)->buscar('yogur danone'))"
 ```
 
-## 7. Comandos del proyecto
+## 7. Ruleta y cronómetro
+
+### Que la ruleta salga con pesos
+
+Los pesos son los de la última vez que hiciste cada ejercicio. Esto apunta 3 series de 10 con 40 kg, hace diez días, en
+todos los que llevan peso. Lo que hayas hecho después sigue mandando.
+
+```sql
+INSERT INTO entrenamientos (usuario_id, fecha)
+SELECT id, CURRENT_DATE - 10 FROM users WHERE email = 'tu@email.com'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO series (entrenamiento_id, ejercicio_id, numero, peso_kg, repeticiones)
+SELECT entrenamientos.id, ejercicios.id, 200 + row_number() OVER (), 40, 10
+FROM entrenamientos
+JOIN users ON users.id = entrenamientos.usuario_id
+CROSS JOIN ejercicios
+CROSS JOIN generate_series(1, 3)
+WHERE email = 'tu@email.com' AND fecha = CURRENT_DATE - 10 AND material <> 'sin_maquina';
+```
+
+Llevan números a partir del 201. Para borrarlas:
+
+```sql
+DELETE FROM series
+WHERE numero > 200
+  AND entrenamiento_id IN (
+      SELECT entrenamientos.id FROM entrenamientos
+      JOIN users ON users.id = entrenamientos.usuario_id WHERE email = 'tu@email.com'
+  );
+```
+
+Después, [deshaz la simulación](#deshacer-la-simulación).
+
+### Ver las series del combo de hoy
+
+En el dropset, la última lleva menos peso. En la superserie, los números de los dos ejercicios se alternan.
+
+```sql
+SELECT numero, nombre, peso_kg, repeticiones
+FROM series
+JOIN entrenamientos ON entrenamientos.id = series.entrenamiento_id
+JOIN users ON users.id = entrenamientos.usuario_id
+JOIN ejercicios ON ejercicios.id = series.ejercicio_id
+WHERE email = 'tu@email.com' AND fecha = CURRENT_DATE
+ORDER BY numero;
+```
+
+### Oír la alarma sin esperar
+
+En Cronómetro → HIIT, pon 5 s de trabajo y 1 ronda.
+
+### Olvidar el combo y las preferencias del cronómetro
+
+No están en la base de datos, sino en el navegador. En la consola (F12), y después recarga. La primera línea quita también
+los demás cambios de hoy (ejercicios añadidos o quitados); las series apuntadas se quedan:
+
+```js
+localStorage.removeItem('pique-ajustes');
+localStorage.removeItem('pique-crono');
+```
+
+## 8. Comandos del proyecto
 
 | Para qué | Comando |
 |---|---|
@@ -362,7 +424,7 @@ $yo->constancia(today()->toDateString());
 $yo->logros;
 ```
 
-## 8. Copia de seguridad
+## 9. Copia de seguridad
 
 Los contenedores tienen que estar en marcha. Cambia `pique` si en tu `.env` el usuario o la base de datos se llaman de otra forma.
 

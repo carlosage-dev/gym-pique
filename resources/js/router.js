@@ -4,6 +4,8 @@ import Ejercicios from './pantallas/Ejercicios.vue';
 import Ejercicio from './pantallas/Ejercicio.vue';
 import Rutina from './pantallas/Rutina.vue';
 import Entreno from './pantallas/Entreno.vue';
+import Ruleta from './pantallas/Ruleta.vue';
+import Crono from './pantallas/Crono.vue';
 import Kcal from './pantallas/Kcal.vue';
 import Comida from './pantallas/Comida.vue';
 import Pique from './pantallas/Pique.vue';
@@ -24,6 +26,8 @@ const router = createRouter({
         // La ficha se abre desde varias: 'anterior' deja marcada la de donde vienes
         { path: '/ejercicios/:id', component: Ejercicio, meta: { pestana: 'anterior' } },
         { path: '/entreno', component: Entreno, meta: { pestana: '/' } },
+        { path: '/ruleta', component: Ruleta, meta: { pestana: '/' } },
+        { path: '/crono', component: Crono, meta: { pestana: '/' } },
         { path: '/rutina', component: Rutina },
         { path: '/kcal', component: Kcal },
         // El ? hace que el id sea opcional: sin él es una comida nueva
