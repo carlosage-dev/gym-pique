@@ -83,6 +83,7 @@ async function elegir(clave) {
                 </div>
 
                 <ul>
+                    <!-- Solo se mueve la que lleva: todas a la vez van a tirones en los móviles con unos años -->
                     <li v-for="clave in grupo.tarjetas" :key="clave" :class="{ bloqueada: !estaDesbloqueada(clave), elegida: sesion.usuario?.tarjeta === clave }">
                         <TarjetaUsuario
                             :tarjeta="clave"
@@ -92,6 +93,7 @@ async function elegir(clave) {
                             valor="100"
                             unidad="kg"
                             entera
+                            :quieta="sesion.usuario?.tarjeta !== clave"
                         />
                         <div class="pie">
                             <span class="nombre">{{ TARJETAS[clave].nombre }} <span class="ayuda">{{ TARJETAS[clave].tema }}</span></span>

@@ -2,16 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ejercicio;
-use App\Models\GrupoMuscular;
+use App\Services\Catalogo;
 
 class CatalogoController extends Controller
 {
-    public function index()
+    public function index(Catalogo $catalogo)
     {
-        return response()->json([
-            'grupos' => GrupoMuscular::orderBy('id')->get(),
-            'ejercicios' => Ejercicio::with('grupos')->orderBy('id')->get(),
-        ]);
+        return response()->json($catalogo->datos());
     }
 }

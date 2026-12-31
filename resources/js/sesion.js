@@ -4,6 +4,7 @@ import { inicialesDe } from './nombres';
 
 export const sesion = reactive({
     usuario: null,
+    // Si ya se sabe quién es, o que no hay nadie (lo mira inicio.js)
     comprobada: false,
 });
 
@@ -21,31 +22,18 @@ window.addEventListener('sesion-caducada', () => {
     sesion.usuario = null;
 });
 
-export async function comprobarSesion() {
-    if (sesion.comprobada) {
-        return;
-    }
-
-    try {
-        sesion.usuario = await api('GET', '/yo');
-        sesion.comprobada = true;
-    } catch (error) {
-        sesion.comprobada = error.estado === 401;
-    }
-}
-
 export async function login(datos) {
-    sesion.usuario = await api('POST', '/login', {
-        ...datos,
-        email: datos.email.toLowerCase(),
-    });
+    entrar(await api('POST', '/login', { ...datos, email: datos.email.toLowerCase() }));
 }
 
 export async function registro(datos) {
-    sesion.usuario = await api('POST', '/registro', {
-        ...datos,
-        email: datos.email.toLowerCase(),
-    });
+    entrar(await api('POST', '/registro', { ...datos, email: datos.email.toLowerCase() }));
+}
+
+function entrar(usuario) {
+    sesion.usuario = usuario;
+    // Así, al cambiar de pantalla, comprobarSesion() carga sus datos
+    sesion.comprobada = false;
 }
 
 export async function guardarPerfil(datos) {
@@ -59,6 +47,19 @@ export async function logout() {
         if (error.estado !== 401) {
             throw error;
         }
+    }
+
+    sesion.usuario = null;
+}
+
+export async function borrarCuenta(password) {
+    await api('DELETE', '/cuenta', { password });
+
+    try {
+        // Lo suyo que haya guardado este navegador: el entreno de hoy, la comida a medias...
+        localStorage.clear();
+    } catch {
+        // Sin almacenamiento no hay nada que borrar
     }
 
     sesion.usuario = null;

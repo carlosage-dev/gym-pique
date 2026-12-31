@@ -1,15 +1,16 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { amigos, cargarAmigos, vaciarAmigos } from './amigos';
+import { amigos, cargarAmigos, cargarSolicitudes, vaciarAmigos } from './amigos';
 import { prepararSonido } from './avisos';
 import NuevoLogro from './componentes/NuevoLogro.vue';
 import { vaciarCrono } from './crono';
 import { cargarEntreno, entreno, vaciarEntreno } from './entreno';
+import { fechaDeHoy } from './fechas';
 import { cargarComidas, kcal, vaciarKcal } from './kcal';
 import { vaciarRutina } from './rutina';
 import { aplicarAcento, sesion } from './sesion';
-import { revisarLogros, vaciarConstancia } from './tarjetas';
+import { constancia, revisarLogros, vaciarConstancia } from './tarjetas';
 
 const router = useRouter();
 
@@ -54,8 +55,13 @@ onMounted(() => {
         if (!document.hidden && entreno.fecha) {
             // Si no hay conexión no pasa nada: se quedan los datos que había
             cargarEntreno().catch(() => {});
-            cargarAmigos().catch(() => {});
-            revisarLogros().catch(() => {});
+
+            // Las rachas de los amigos solo se ven en Pique; para el punto bastan las solicitudes
+            (rutaActual.path === '/pique' ? cargarAmigos : cargarSolicitudes)().catch(() => {});
+
+            if (constancia.revisada !== fechaDeHoy()) {
+                revisarLogros().catch(() => {});
+            }
         }
 
         if (!document.hidden && kcal.fecha) {
@@ -66,18 +72,6 @@ onMounted(() => {
 
 // Cada vez que cambia el color del usuario (al entrar, guardar o salir), se aplica
 watch(() => sesion.usuario?.color_acento, aplicarAcento, { immediate: true });
-
-// Al entrar se miran los amigos, para avisar en la pestaña si hay solicitudes, y si ha ganado alguna tarjeta
-watch(
-    () => sesion.usuario?.id,
-    (id) => {
-        if (id) {
-            cargarAmigos().catch(() => {});
-            revisarLogros().catch(() => {});
-        }
-    },
-    { immediate: true },
-);
 
 // Si deja de haber usuario (cierra sesión o caduca), se olvidan sus datos y se va al login
 watch(

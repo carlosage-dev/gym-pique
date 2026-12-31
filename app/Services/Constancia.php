@@ -25,8 +25,8 @@ class Constancia
      */
     public function calcular(User $usuario, string $fecha): array
     {
-        $entrenados = $usuario->entrenamientos()->where('fecha', '<', $fecha)->pluck('id', 'fecha');
-        $diasRutina = $usuario->rutinas()->where('activa', true)->first()?->dias->pluck('dia_semana') ?? collect();
+        $entrenados = $usuario->entrenamientos->where('fecha', '<', $fecha)->pluck('id', 'fecha');
+        $diasRutina = $usuario->rutinaActiva?->dias->pluck('dia_semana') ?? collect();
 
         // Lo que se sabe al llegar a cada entreno. Lo anterior al primero de todos no cuenta para nada
         $racha = 0;

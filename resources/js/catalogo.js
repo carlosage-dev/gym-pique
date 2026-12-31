@@ -29,11 +29,21 @@ export const MATERIALES = {
     },
 };
 
-export const catalogo = reactive({
-    grupos: [],
-    ejercicios: [],
-    cargado: false,
-});
+// Nombre con el que se guarda la copia en el navegador
+const CLAVE_CATALOGO = 'pique-catalogo';
+
+// La copia de la última vez. Al abrir la app se manda su versión, y Laravel dice si sigue valiendo
+function copiaGuardada() {
+    try {
+        const { version, grupos, ejercicios } = JSON.parse(localStorage.getItem(CLAVE_CATALOGO));
+
+        return { version, grupos, ejercicios };
+    } catch {
+        return { version: '', grupos: [], ejercicios: [] };
+    }
+}
+
+export const catalogo = reactive({ ...copiaGuardada(), cargado: false });
 
 // Están aquí, y no en la pantalla, para que al volver de una ficha sigan igual
 export const filtros = reactive({
@@ -43,19 +53,28 @@ export const filtros = reactive({
     texto: '',
 });
 
-// Se pide una sola vez: el catálogo es fijo
-export async function cargarCatalogo() {
-    if (catalogo.cargado) {
-        return;
+// nuevo es null si la copia que ya había sigue valiendo
+export function ponerCatalogo(nuevo) {
+    if (nuevo) {
+        Object.assign(catalogo, nuevo);
+
+        try {
+            localStorage.setItem(CLAVE_CATALOGO, JSON.stringify(nuevo));
+        } catch {
+            // Sin almacenamiento (modo privado, por ejemplo) se descargará otra vez al abrir
+        }
     }
 
-    const { grupos, ejercicios } = await api('GET', '/catalogo');
+    if (!catalogo.cargado) {
+        catalogo.cargado = true;
+        elegirZona('superior');
+    }
+}
 
-    catalogo.grupos = grupos;
-    catalogo.ejercicios = ejercicios;
-    catalogo.cargado = true;
-
-    elegirZona('superior');
+export async function cargarCatalogo() {
+    if (!catalogo.cargado) {
+        ponerCatalogo(await api('GET', '/catalogo'));
+    }
 }
 
 export function elegirZona(zona) {

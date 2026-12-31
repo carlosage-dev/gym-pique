@@ -49,9 +49,4 @@ class AuthController extends Controller
 
         return response()->noContent();
     }
-
-    public function yo(Request $request)
-    {
-        return response()->json($request->user());
-    }
 }

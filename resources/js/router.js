@@ -13,7 +13,8 @@ import Login from './pantallas/Login.vue';
 import Registro from './pantallas/Registro.vue';
 import Perfil from './pantallas/Perfil.vue';
 import Tarjetas from './pantallas/Tarjetas.vue';
-import { comprobarSesion, sesion } from './sesion';
+import { comprobarSesion } from './inicio';
+import { sesion } from './sesion';
 
 const router = createRouter({
     history: createWebHistory(),

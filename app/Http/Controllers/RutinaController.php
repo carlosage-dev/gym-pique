@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DiaRutina;
-use App\Models\Ejercicio;
 use App\Models\Rutina;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -13,7 +11,7 @@ class RutinaController extends Controller
 {
     public function mostrar(Request $request)
     {
-        return response()->json($this->datos($this->rutinaActiva($request->user())));
+        return response()->json($this->rutinaActiva($request->user())->resumen());
     }
 
     /**
@@ -67,7 +65,7 @@ class RutinaController extends Controller
             $diaRutina->ejercicios()->sync($filas);
         });
 
-        return response()->json($this->datos($rutina));
+        return response()->json($rutina->resumen());
     }
 
     /**
@@ -76,29 +74,5 @@ class RutinaController extends Controller
     private function rutinaActiva(User $usuario): Rutina
     {
         return $usuario->rutinas()->firstOrCreate(['activa' => true], ['nombre' => 'Mi rutina']);
-    }
-
-    private function datos(Rutina $rutina): array
-    {
-        $rutina->load('dias.ejercicios');
-
-        return [
-            'nombre' => $rutina->nombre,
-            'dias' => $rutina->dias->map(fn (DiaRutina $dia) => [
-                'dia_semana' => $dia->dia_semana,
-                'nombre' => $dia->nombre,
-                'descanso_ejercicios' => $dia->descanso_ejercicios,
-                'ejercicios' => $dia->ejercicios->map(fn (Ejercicio $ejercicio) => [
-                    'ejercicio_id' => $ejercicio->id,
-                    'series_objetivo' => $ejercicio->pivot->series_objetivo,
-                    'repeticiones_objetivo' => $ejercicio->pivot->repeticiones_objetivo,
-                    // PostgreSQL devuelve los decimales como texto: "70.00"
-                    'peso_objetivo' => $ejercicio->pivot->peso_objetivo === null
-                        ? null
-                        : (float) $ejercicio->pivot->peso_objetivo,
-                    'descanso_objetivo' => $ejercicio->pivot->descanso_objetivo,
-                ]),
-            ]),
-        ];
     }
 }

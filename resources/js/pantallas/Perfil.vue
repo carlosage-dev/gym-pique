@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
+import BorrarCuenta from '../componentes/BorrarCuenta.vue';
 import { aplicarAcento, guardarPerfil, iniciales, logout, sesion } from '../sesion';
 import { TARJETAS } from '../tarjetas';
 
@@ -194,6 +195,7 @@ async function salir() {
         </form>
 
         <button type="button" class="salir" @click="salir">Cerrar sesión</button>
+        <BorrarCuenta />
     </div>
 </template>
 

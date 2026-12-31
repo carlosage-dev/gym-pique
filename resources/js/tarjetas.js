@@ -60,6 +60,8 @@ function estadoInicial() {
         requisitos: {},
         // { "2_semanas": "2026-12-30" }: los que ya tiene, y desde cuándo
         conseguidos: {},
+        // El último día que se miró si había ganado algo. Solo puede cambiar de un día para otro
+        revisada: null,
         // Los que acaba de cumplir, hasta que se cierre el aviso
         nuevos: [],
     };
@@ -78,7 +80,10 @@ export async function cargarConstancia() {
 }
 
 export async function revisarLogros() {
-    const nuevos = await api('POST', '/logros', { fecha: fechaDeHoy() });
+    const hoy = fechaDeHoy();
+    const nuevos = await api('POST', '/logros', { fecha: hoy });
+
+    constancia.revisada = hoy;
 
     // Si no hay nada nuevo no se toca: puede que aún esté abierto el aviso de antes
     if (nuevos.length) {

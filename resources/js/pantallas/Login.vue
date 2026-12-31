@@ -15,7 +15,8 @@ async function enviar() {
 
     try {
         await login(datos);
-        router.push('/');
+        // Se espera a que carguen sus datos, para que el botón siga desactivado
+        await router.push('/');
     } catch (error) {
         errores.value = error.errores ?? {
             general: ['Algo ha fallado. Espera un momento e inténtalo otra vez.'],

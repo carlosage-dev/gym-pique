@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\ComidaController;
 use App\Http\Controllers\EntrenoController;
+use App\Http\Controllers\InicioController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\ProgresoController;
@@ -19,9 +20,11 @@ Route::prefix('api')->group(function () {
     });
 
     Route::middleware('auth')->group(function () {
-        Route::get('/yo', [AuthController::class, 'yo']);
+        Route::get('/inicio', InicioController::class);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::put('/perfil', [PerfilController::class, 'actualizar']);
+        // Con el mismo límite que el login, para que nadie pueda ir probando contraseñas
+        Route::delete('/cuenta', [PerfilController::class, 'borrar'])->middleware('throttle:acceso');
         Route::get('/catalogo', [CatalogoController::class, 'index']);
 
         Route::get('/rutina', [RutinaController::class, 'mostrar']);
@@ -39,6 +42,7 @@ Route::prefix('api')->group(function () {
         Route::get('/ejercicios/{ejercicio}/registro', [EntrenoController::class, 'registro'])->whereNumber('ejercicio');
 
         Route::get('/amigos', [AmigoController::class, 'index']);
+        Route::get('/amigos/solicitudes', [AmigoController::class, 'solicitudes']);
         // Con límite, para que nadie pueda ir probando emails
         Route::post('/amigos', [AmigoController::class, 'pedir'])->middleware('throttle:10,1');
         Route::put('/amigos/{otro}', [AmigoController::class, 'aceptar'])->whereNumber('otro');

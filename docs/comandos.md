@@ -413,6 +413,20 @@ localStorage.removeItem('pique-crono');
 
 `docker compose exec app php artisan migrate:fresh --seed` **borra todo**, usuarios incluidos, y deja la base de datos como nueva.
 
+### Cuántas peticiones hace la app al abrirse
+
+En el navegador, F12 → **Red** → **Fetch/XHR**, y recarga la página. En Hoy tiene que salir una sola: `inicio`.
+
+### Borrar una cuenta a mano
+
+Lo normal es que cada uno borre la suya en **Perfil → Borrar mi cuenta**, con su contraseña. Si alguien no la recuerda,
+se puede borrar con SQL. Con el usuario se va todo lo suyo (`ON DELETE CASCADE`), menos las sesiones, que no tienen clave ajena:
+
+```sql
+DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+DELETE FROM users WHERE email = 'tu@email.com';
+```
+
 ### En tinker
 
 `$yo->constancia(...)` dice la racha, los días que llevas y desde cuándo tendrás otra semana de descanso
@@ -422,6 +436,14 @@ localStorage.removeItem('pique-crono');
 $yo = App\Models\User::firstWhere('email', 'tu@email.com');
 $yo->constancia(today()->toDateString());
 $yo->logros;
+```
+
+Para ver las consultas SQL que hace un trozo de código:
+
+```php
+DB::enableQueryLog();
+app(App\Services\EntrenoDelDia::class)->datos($yo, today()->toDateString());
+DB::getQueryLog();
 ```
 
 ## 9. Copia de seguridad

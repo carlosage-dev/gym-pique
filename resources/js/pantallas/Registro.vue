@@ -15,7 +15,7 @@ async function enviar() {
 
     try {
         await registro(datos);
-        router.push('/');
+        await router.push('/');
     } catch (error) {
         errores.value = error.errores ?? {
             general: ['Algo ha fallado. Espera un momento e inténtalo otra vez.'],

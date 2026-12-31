@@ -6,8 +6,8 @@ use App\Models\Ejercicio;
 use App\Models\Entrenamiento;
 use App\Models\Serie;
 use App\Models\User;
+use App\Services\EntrenoDelDia;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class EntrenoController extends Controller
@@ -20,28 +20,11 @@ class EntrenoController extends Controller
 
     private const REPETICIONES = ['required', 'integer', 'between:1,999'];
 
-    // Si pasa este tiempo sin apuntar nada, el entreno de ayer ya no está en curso
-    private const HORAS_EN_CURSO = 3;
-
-    /**
-     * El entreno que toca ahora y, de cada ejercicio, las series de la última vez que se hizo.
-     */
-    public function mostrar(Request $request)
+    public function mostrar(Request $request, EntrenoDelDia $entreno)
     {
         $fecha = $request->validate(['fecha' => self::FECHA])['fecha'];
 
-        $entreno = $this->entrenoActual($request->user(), $fecha);
-
-        // Puede ser la de ayer, si el entreno ha pasado de medianoche
-        $fecha = $entreno?->fecha ?? $fecha;
-
-        return response()->json([
-            'fecha' => $fecha,
-            'terminado' => $entreno?->terminado ?? false,
-            'racha' => $request->user()->racha($fecha),
-            'series' => $entreno?->series ?? [],
-            'anteriores' => $this->anteriores($request->user(), $fecha)->groupBy('ejercicio_id'),
-        ]);
+        return response()->json($entreno->datos($request->user(), $fecha));
     }
 
     public function terminar(Request $request)
@@ -171,43 +154,5 @@ class EntrenoController extends Controller
                 ]);
             }, $series);
         });
-    }
-
-    /**
-     * El de hoy. Si aún no hay, el de ayer cuando sigue en curso: quien empieza
-     * a las 23:00 y pasa de medianoche tiene que poder acabarlo.
-     */
-    private function entrenoActual(User $usuario, string $hoy): ?Entrenamiento
-    {
-        $deHoy = $usuario->entrenamientos()->where('fecha', $hoy)->first();
-
-        return $deHoy ?? $usuario->entrenamientos()
-            ->where('fecha', Carbon::parse($hoy)->subDay()->toDateString())
-            ->where('terminado', false)
-            ->where('fin', '>', now()->subHours(self::HORAS_EN_CURSO))
-            ->first();
-    }
-
-    private function anteriores(User $usuario, string $fecha)
-    {
-        // Subconsulta: la última fecha en la que se hizo cada ejercicio
-        $ultimas = Serie::query()
-            ->join('entrenamientos', 'entrenamientos.id', '=', 'series.entrenamiento_id')
-            ->where('entrenamientos.usuario_id', $usuario->id)
-            ->where('entrenamientos.fecha', '<', $fecha)
-            ->groupBy('series.ejercicio_id')
-            ->select('series.ejercicio_id', DB::raw('MAX(entrenamientos.fecha) AS ultima_fecha'));
-
-        // Las series de esos ejercicios en esas fechas
-        return Serie::query()
-            ->join('entrenamientos', 'entrenamientos.id', '=', 'series.entrenamiento_id')
-            ->joinSub($ultimas, 'ultimas', function ($union) {
-                $union->on('ultimas.ejercicio_id', '=', 'series.ejercicio_id')
-                    ->on('ultimas.ultima_fecha', '=', 'entrenamientos.fecha');
-            })
-            ->where('entrenamientos.usuario_id', $usuario->id)
-            ->orderBy('series.numero')
-            ->select('series.*')
-            ->get();
     }
 }

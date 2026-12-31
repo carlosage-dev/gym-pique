@@ -50,18 +50,26 @@ class Tarjetas
     ];
 
     /**
-     * Guarda los logros que acaba de cumplir y devuelve solo esos.
+     * Los logros que ya cumple y todavía no tiene guardados.
      */
-    public function premiar(User $usuario, string $fecha): array
+    public function porGanar(User $usuario, string $fecha): array
     {
         $dias = $usuario->constancia($fecha)['dias'];
         $conseguidos = $usuario->logros()->pluck('logro')->all();
 
-        $nuevos = array_keys(array_filter(
+        return array_keys(array_filter(
             self::LOGROS,
             fn (int $necesarios, string $logro) => $dias >= $necesarios && ! in_array($logro, $conseguidos),
             ARRAY_FILTER_USE_BOTH,
         ));
+    }
+
+    /**
+     * Guarda los que acaba de cumplir y devuelve solo esos.
+     */
+    public function premiar(User $usuario, string $fecha): array
+    {
+        $nuevos = $this->porGanar($usuario, $fecha);
 
         // Si llegan dos peticiones a la vez, la segunda no falla: ignora lo que ya está guardado
         Logro::insertOrIgnore(array_map(

@@ -40,8 +40,10 @@ export async function cargarRutina() {
         return;
     }
 
-    const { dias } = await api('GET', '/rutina');
+    ponerRutina(await api('GET', '/rutina'));
+}
 
+export function ponerRutina({ dias }) {
     rutina.dias = dias;
     rutina.cargada = true;
 }

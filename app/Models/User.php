@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
@@ -50,6 +51,12 @@ class User extends Authenticatable
         return $this->hasMany(Rutina::class, 'usuario_id');
     }
 
+    // Como solo hay una activa, es una relación de uno a uno. Al ser relación se puede cargar con with()
+    public function rutinaActiva(): HasOne
+    {
+        return $this->hasOne(Rutina::class, 'usuario_id')->where('activa', true);
+    }
+
     public function entrenamientos(): HasMany
     {
         return $this->hasMany(Entrenamiento::class, 'usuario_id');
@@ -82,6 +89,31 @@ class User extends Authenticatable
             ->selectRaw('CASE WHEN usuario_id = ? THEN amigo_id ELSE usuario_id END AS otro', [$this->id])
             ->toBase()
             ->pluck('otro');
+    }
+
+    /**
+     * Las que le han enviado y no ha contestado: { id, nombre, email } de quien se la envía.
+     */
+    public function solicitudesRecibidas(): Collection
+    {
+        return $this->solicitudes('usuario_id', 'amigo_id');
+    }
+
+    public function solicitudesEnviadas(): Collection
+    {
+        return $this->solicitudes('amigo_id', 'usuario_id');
+    }
+
+    // $deQuien es la columna de la otra persona y $mia, la suya
+    private function solicitudes(string $deQuien, string $mia): Collection
+    {
+        return self::query()
+            ->join('amistades', "amistades.{$deQuien}", '=', 'users.id')
+            ->where("amistades.{$mia}", $this->id)
+            ->where('amistades.estado', 'pendiente')
+            ->orderBy('users.name')
+            ->toBase()
+            ->get(['users.id', 'users.name AS nombre', 'users.email']);
     }
 
     /**

@@ -18,15 +18,27 @@ class AmigoController extends Controller
 
         return response()->json([
             // De un amigo solo se envían el nombre y la racha, no el usuario entero
-            'amigos' => User::whereIn('id', $usuario->idsAmigos())->orderBy('name')->get()
+            // with() trae de una vez los entrenos y las rutinas de todos, en lugar de preguntar por cada uno
+            'amigos' => User::whereIn('id', $usuario->idsAmigos())
+                ->with(['entrenamientos:id,usuario_id,fecha', 'rutinaActiva.dias'])
+                ->orderBy('name')
+                ->get()
                 ->map(fn (User $amigo) => [
                     'id' => $amigo->id,
                     'nombre' => $amigo->name,
-                    'racha' => $amigo->racha($fecha) + (int) $amigo->entrenamientos()->where('fecha', $fecha)->exists(),
+                    'racha' => $amigo->racha($fecha) + (int) $amigo->entrenamientos->contains('fecha', $fecha),
                 ]),
-            'recibidas' => $this->pendientes('usuario_id', 'amigo_id', $usuario),
-            'enviadas' => $this->pendientes('amigo_id', 'usuario_id', $usuario),
+            'recibidas' => $usuario->solicitudesRecibidas(),
+            'enviadas' => $usuario->solicitudesEnviadas(),
         ]);
+    }
+
+    /**
+     * Solo las solicitudes, para el punto de la pestaña Pique al volver a la app.
+     */
+    public function solicitudes(Request $request)
+    {
+        return response()->json($request->user()->solicitudesRecibidas());
     }
 
     /**
@@ -107,19 +119,6 @@ class AmigoController extends Controller
             fn (array $zona) => ['zona' => $zona['zona'], 'porcentaje' => $zona['porcentaje'], 'con_datos' => $zona['rm'] !== null],
             $fuerza->zonas($otro),
         ));
-    }
-
-    /**
-     * Las solicitudes sin contestar. $deQuien es la columna de la otra persona y $mia, la del usuario.
-     */
-    private function pendientes(string $deQuien, string $mia, User $usuario)
-    {
-        return User::query()
-            ->join('amistades', "amistades.{$deQuien}", '=', 'users.id')
-            ->where("amistades.{$mia}", $usuario->id)
-            ->where('amistades.estado', 'pendiente')
-            ->orderBy('users.name')
-            ->get(['users.id', 'users.name AS nombre', 'users.email']);
     }
 
     private function fallo(string $mensaje): never

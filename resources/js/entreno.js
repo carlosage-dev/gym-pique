@@ -85,9 +85,11 @@ export async function cargarEntreno() {
         return;
     }
 
-    // Laravel decide: devuelve el de hoy o, si sigue en curso, el que empezó ayer
-    const datos = await api('GET', `/entreno?fecha=${hoy}`);
+    ponerEntreno(await api('GET', `/entreno?fecha=${hoy}`));
+}
 
+// Laravel decide: devuelve el de hoy o, si sigue en curso, el que empezó ayer
+export function ponerEntreno(datos) {
     // Si ha cambiado de día, se olvida lo del anterior (ejercicio abierto, ajustes...)
     if (entreno.fecha !== null && datos.fecha !== entreno.fecha) {
         vaciarEntreno();

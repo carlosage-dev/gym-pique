@@ -18,6 +18,8 @@ const props = defineProps({
     entera: Boolean,
     // El marco eléctrico del primer puesto
     rayo: Boolean,
+    // Dibujada, pero sin moverse
+    quieta: Boolean,
 });
 
 // Si algún día se quita una tarjeta, quien la llevara no se queda sin nada
@@ -44,7 +46,7 @@ watch(visible, (seVe) => {
     <div
         ref="elemento"
         class="tarjeta-usuario"
-        :class="[completa ? datos.texto : 'baja', { clara, completa, segunda: puesto === 2, especial: datos.especial, 'con-rayo': conRayo, parada: !visible }]"
+        :class="[completa ? datos.texto : 'baja', { clara, completa, segunda: puesto === 2, especial: datos.especial, 'con-rayo': conRayo, parada: !visible, quieta }]"
         :style="{ '--color': color }"
     >
         <div class="dibujo">
@@ -130,6 +132,11 @@ watch(visible, (seVe) => {
     inset: 0;
     width: 100%;
     height: 100%;
+}
+
+/* none y no paused: así se ve el dibujo entero, y no el primer instante de la animación */
+.quieta :deep(*) {
+    animation: none !important;
 }
 
 /* Fuera de la pantalla no se anima nada: ahorra batería */

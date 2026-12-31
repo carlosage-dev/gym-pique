@@ -6,6 +6,7 @@ return [
     'lowercase' => 'Escribe :attribute en minúsculas.',
     'unique' => 'Ya hay una cuenta con ese email.',
     'confirmed' => 'Las contraseñas no coinciden.',
+    'current_password' => 'La contraseña no es correcta.',
     'min' => [
         'string' => 'Usa al menos :min caracteres.',
     ],

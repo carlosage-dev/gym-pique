@@ -29,6 +29,11 @@ export async function cargarAmigos() {
     amigos.enviadas = datos.enviadas;
 }
 
+// Solo las solicitudes, para el punto de la pestaña Pique
+export async function cargarSolicitudes() {
+    amigos.recibidas = await api('GET', '/amigos/solicitudes');
+}
+
 // Si no ha elegido a nadie, o ya no es su amigo, el primero de la lista
 export function amigoElegido() {
     if (amigos.elegido === null) {
