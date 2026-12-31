@@ -354,9 +354,23 @@ watch(visible, (seVe) => {
     font-size: calc(32 * var(--u));
 }
 
-/* --- La del minijuego --- */
+/* --- La del minijuego: letras de neón --- */
+.divina .texto {
+    bottom: calc(10 * var(--u));
+    padding-left: calc(20 * var(--u));
+}
+
 .divina .puesto {
-    color: #ffc93c;
+    color: #ffe27a;
+    text-shadow:
+        0 0 calc(3 * var(--u)) #ffc93c,
+        0 0 calc(10 * var(--u)) #ff9d1e;
+}
+
+.divina .marca {
+    text-shadow:
+        0 0 calc(2.5 * var(--u)) #ff7ad0,
+        0 0 calc(8 * var(--u)) #ff3ea5;
 }
 
 /* Letras de oro: el degradado se pinta detrás y se recorta con la forma del texto */
