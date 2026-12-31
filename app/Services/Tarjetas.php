@@ -20,6 +20,9 @@ class Tarjetas
         '1_ano' => 365,
     ];
 
+    // Este no se gana con días, sino cazando la lata divina en el minijuego (lo da Minijuego)
+    public const LATA_DIVINA = 'lata_divina';
+
     // El logro que pide cada una. null = gratis
     public const TARJETAS = [
         'lata' => null,
@@ -47,6 +50,7 @@ class Tarjetas
         'militar' => '3_meses',
         'rey' => '6_meses',
         'dios' => '1_ano',
+        'divina' => self::LATA_DIVINA,
     ];
 
     /**

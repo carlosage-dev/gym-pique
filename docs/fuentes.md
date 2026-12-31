@@ -18,6 +18,7 @@ Las webs se consultaron el 30 y el 31 de diciembre de 2026.
 | Ruleta y superseries | Decisiones nuestras | `ruleta.js`, `Entreno.vue` |
 | Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `app/Services/Constancia.php`, `rutina.js` |
 | Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
+| Minijuego de latas | Decisiones nuestras | `app/Services/Minijuego.php`, `app/Models/PartidaLatas.php`, `resources/js/minijuego/` |
 | Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `app/Services/Constancia.php`, `resources/js/tarjetas/` |
 | Kcal, macros, vitaminas y minerales de los 277 alimentos comunes | Tablas del Departamento de Agricultura de Estados Unidos (USDA) | `database/catalogo/alimentos.php` |
 | Productos de supermercado | Open Food Facts | `app/Services/OpenFoodFacts.php`, `app/Console/Commands/CargarProductos.php` |
@@ -269,7 +270,7 @@ Todo son **decisiones nuestras**:
   - *Si nadie ha usado peso* (flexiones, por ejemplo): las repeticiones de la mejor serie.
 - **Qué ve un amigo de ti.** Tu nombre, tu racha, el porcentaje de cada zona y tu mejor marca en cada ejercicio. Tu peso, tu estatura y tu fecha de nacimiento no se envían. Ojo con el peso: quien haga la cuenta puede calcularlo aproximado, porque ve tus kilos y tu porcentaje (95 kg de RM en press banca y un 70 % en pecho → 95 / (0,70 × 1,55) = 88 kg). El email solo aparece en la solicitud que envías, para que sepan quién eres.
 - **Logros de constancia.** Días desde el primer entreno de la racha actual, sin saltarse ningún día de la rutina: 14 (2 semanas), 28 (4 semanas), 90 (3 meses), 180 (6 meses) y 365 (1 año). Quien empieza un lunes cumple las 2 semanas el lunes 14 días después. Un logro conseguido se guarda y ya no se pierde.
-- **Tarjetas del ranking.** 25 dibujos originales, hechos para la app: no copian personajes, marcas ni personas reales. 14 son gratis, 4 se ganan con 2 semanas, 4 con 4 semanas y las tres últimas con 3 meses, 6 meses y 1 año. El martillo de *Runas* sigue la forma de los amuletos vikingos y las letras son del alfabeto rúnico antiguo; la fórmula de *Molécula* es la de la creatina (C₄H₉N₃O₂).
+- **Tarjetas del ranking.** 26 dibujos originales, hechos para la app: no copian personajes, marcas ni personas reales. 14 son gratis, 4 se ganan con 2 semanas, 4 con 4 semanas tres con 3 meses, 6 meses y 1 año, y la de la lata divina, en el minijuego. El martillo de *Runas* sigue la forma de los amuletos vikingos y las letras son del alfabeto rúnico antiguo; la fórmula de *Molécula* es la de la creatina (C₄H₉N₃O₂).
 - **Animaciones de las tarjetas.** En *Mi tarjeta* solo se mueve la que llevas; al pulsar *Usar* en otra, empieza ella. En el ranking se mueven todas. Con un procesador cuatro veces más lento, mover todas las que se ven se quedaba entre 9 y 14 imágenes por segundo, y una sola suele pasar de 30.
 - **Entreno en curso.** El de anoche sigue abierto si la última serie es de hace menos de 3 horas.
 - **Título del día en la rutina.** Los dos grupos musculares con más ejercicios, si no le pones nombre. En pierna sale el músculo (cuádriceps, glúteo, femoral o gemelos).
@@ -277,7 +278,47 @@ Todo son **decisiones nuestras**:
 - **Valores al añadir un ejercicio.** 3 series de 10, con 1:30 entre series y 2:00 entre ejercicios.
 - **Técnica y músculos secundarios de los 74 ejercicios.** Los redactó Claude con conocimientos generales, sin copiar de ninguna web y sin revisión de un profesional. Conviene que los revise alguien que sepa.
 
-## 7. Otros recursos
+## 7. Minijuego de latas
+
+Todo son **decisiones nuestras**, no hay ninguna fuente detrás.
+
+**Puntos.** Cada lata vale 10 por el combo. El combo sube de uno en uno, hasta 9, si aciertas antes de 0,9 segundos desde la
+anterior; si tardas más vuelve a 1, y si tocas otra lata, a 0.
+
+```
+puntos de una lata = 10 × combo
+```
+
+Ejemplo: cinco latas seguidas y rápidas → 10 + 20 + 30 + 40 + 50 = **150 puntos**.
+
+**Niveles.** Son seis y se sube cada 7 latas acertadas. En el primero están quietas; en el último cruzan el ancho de la pantalla en
+1,3 segundos. La explosión también cambia: bomba en el 1, misil del 2 al 5 y bomba atómica en el 6.
+
+**Ranking.** La mejor partida de 1 minuto de cada uno, de lunes a domingo. Las de 2 minutos solo cuentan para tu récord.
+
+**Lata divina.**
+
+- *Cuándo sale:* cuando han pasado 7 días desde la última vez, en 1 de cada 5 partidas, entre los segundos 10 y 45.
+- *Lo decide el servidor* al empezar, para que no se pueda hacer salir desde el navegador. Si dejas la partida a medias, la siguiente hereda lo que le tocó: así no sirve de nada empezar muchas veces.
+- *Qué da:* su tarjeta para el ranking, y ningún punto. Con puntos, ganaría la semana quien tuviera suerte. A quien ya la tiene no le vuelve a salir.
+
+**Trampas.** El juego se ejecuta en el navegador, así que alguien que sepa puede mandar un resultado inventado. El servidor
+comprueba tres cosas:
+
+- *El tiempo:* no acepta el resultado si no ha pasado el minuto (o los dos) desde que empezó.
+- *Un resultado por partida:* si llega otro, no lo cambia.
+- *Los puntos posibles:* como mucho, 3 latas por segundo sin fallar ninguna. En un minuto son 180 latas: 360 puntos las ocho primeras y 90 cada una de las otras 172, **15.840**. El 3 es a ojo, y a propósito es alto: es preferible que cuele alguno exagerado a rechazar uno de verdad.
+
+Quien espere el minuto y mande una puntuación creíble, se la salta. Evitarlo del todo pediría que el juego corriera en el servidor.
+
+**Dibujos y sonidos.** Las latas, las explosiones y el fondo se dibujan con código, no hay imágenes. El fondo imita la Vía Láctea, pero
+no es un mapa: las estrellas están puestas al azar. Los sonidos también los genera el navegador; las explosiones imitan un efecto de
+cámara lenta y Carlos eligió ese estilo entre tres. La lata es de la marca Pique, inventada.
+
+**Rendimiento.** Lo que más cuesta es el brillo, así que cada lata se dibuja una vez y se guarda como imagen. Si el móvil no llega a unas 50
+imágenes por segundo, el juego baja la resolución de lo que se mueve hasta que llega.
+
+## 8. Otros recursos
 
 - **Tipografías**: [Barlow Condensed](https://fonts.bunny.net/family/barlow-condensed) e Inter, con licencia libre OFL 1.1, descargadas de Bunny Fonts.
 - **Render**: [render.yaml](https://render.com/docs/blueprint-spec), [plan gratis](https://render.com/docs/faq) e [IP real del visitante](https://render.com/articles/host-pocketbase-on-render), que se usa para limitar los intentos de login.

@@ -25,7 +25,7 @@ const props = defineProps({
 // Si algún día se quita una tarjeta, quien la llevara no se queda sin nada
 const datos = computed(() => TARJETAS[props.tarjeta] ?? TARJETAS.discos);
 
-// Las de constancia van siempre enteras y con su propio marco
+// Las especiales, las de constancia y la del minijuego, van siempre enteras y con su propio marco
 const completa = computed(() => props.entera || props.puesto === 1 || datos.value.especial);
 const conRayo = computed(() => props.rayo && !datos.value.especial);
 
@@ -352,6 +352,11 @@ watch(visible, (seVe) => {
 
 .dios .marca {
     font-size: calc(32 * var(--u));
+}
+
+/* --- La del minijuego --- */
+.divina .puesto {
+    color: #ffc93c;
 }
 
 /* Letras de oro: el degradado se pinta detrás y se recorta con la forma del texto */

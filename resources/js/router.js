@@ -29,6 +29,8 @@ const router = createRouter({
         { path: '/entreno', component: Entreno, meta: { pestana: '/' } },
         { path: '/ruleta', component: Ruleta, meta: { pestana: '/' } },
         { path: '/crono', component: Crono, meta: { pestana: '/' } },
+        // Con import() dentro de una función, el juego no se descarga hasta que alguien entra
+        { path: '/minijuego', component: () => import('./pantallas/Minijuego.vue'), meta: { pestana: '/', sinPestanas: true } },
         { path: '/rutina', component: Rutina },
         { path: '/kcal', component: Kcal },
         // El ? hace que el id sea opcional: sin él es una comida nueva

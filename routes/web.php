@@ -7,6 +7,7 @@ use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\ComidaController;
 use App\Http\Controllers\EntrenoController;
 use App\Http\Controllers\InicioController;
+use App\Http\Controllers\MinijuegoController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\ProgresoController;
@@ -52,6 +53,10 @@ Route::prefix('api')->group(function () {
         Route::get('/tarjetas', [TarjetaController::class, 'index']);
         Route::put('/tarjeta', [TarjetaController::class, 'elegir']);
         Route::post('/logros', [TarjetaController::class, 'premiar']);
+
+        Route::get('/minijuego', [MinijuegoController::class, 'mostrar']);
+        Route::post('/minijuego/partidas', [MinijuegoController::class, 'empezar']);
+        Route::put('/minijuego/partidas/{partida}', [MinijuegoController::class, 'terminar'])->whereNumber('partida');
 
         Route::get('/alimentos', [AlimentoController::class, 'index']);
         Route::get('/alimentos/productos', [AlimentoController::class, 'productos']);

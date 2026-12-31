@@ -3,7 +3,7 @@
 Guía para probar cosas en local sin esperar semanas: desbloquear tarjetas, simular entrenos, crear amigos, llenar el día de kcal...
 
 > **Solo en local.** En la web los datos son de verdad y no hay botón de deshacer. Antes de probar algo
-> que borre, haz una [copia de seguridad](#9-copia-de-seguridad).
+> que borre, haz una [copia de seguridad](#10-copia-de-seguridad).
 
 ## 1. Dónde se escriben
 
@@ -24,13 +24,14 @@ Cambia siempre `tu@email.com` por el email de tu cuenta. Al terminar, recarga la
 | `3_meses` | 90 | Militar |
 | `6_meses` | 180 | Rey |
 | `1_ano` | 365 | Dios |
+| `lata_divina` | Cazar la lata divina en el minijuego | Lata divina |
 
 ### Desbloquear todas
 
 ```sql
 INSERT INTO logros
 SELECT id, logro, CURRENT_DATE
-FROM users, unnest(ARRAY['2_semanas', '4_semanas', '3_meses', '6_meses', '1_ano']) AS logro
+FROM users, unnest(ARRAY['2_semanas', '4_semanas', '3_meses', '6_meses', '1_ano', 'lata_divina']) AS logro
 WHERE email = 'tu@email.com'
 ON CONFLICT DO NOTHING;
 ```
@@ -394,7 +395,92 @@ localStorage.removeItem('pique-ajustes');
 localStorage.removeItem('pique-crono');
 ```
 
-## 8. Comandos del proyecto
+## 8. Minijuego
+
+### Que salga la lata divina en la próxima partida
+
+Deja preparada una partida sin empezar en la que sale en el segundo 12. Al pulsar **Jugar**, la app aprovecha esa. Si ya
+tenías la tarjeta, te la quita, porque a quien la tiene no le vuelve a salir.
+
+```sql
+DELETE FROM logros
+WHERE logro = 'lata_divina' AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+
+DELETE FROM partidas_latas
+WHERE puntos IS NULL AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+
+INSERT INTO partidas_latas (usuario_id, fecha, inicio, duracion, divina_segundo)
+SELECT id, CURRENT_DATE, now() + interval '1 day', 60, 12 FROM users WHERE email = 'tu@email.com';
+```
+
+La hora de inicio está puesta en el futuro para que la app no crea que ya ha pasado la lata. Al empezar pone la de verdad.
+Si llevabas puesta la tarjeta, cámbiala antes en **Mi tarjeta**.
+
+### Ver tus partidas
+
+`puntos` vacío es una partida sin terminar. `divina_segundo` dice cuándo sale la lata divina; vacío, que no le tocó.
+
+```sql
+SELECT fecha, inicio, duracion, puntos, divina_segundo
+FROM partidas_latas JOIN users ON users.id = partidas_latas.usuario_id
+WHERE email = 'tu@email.com'
+ORDER BY partidas_latas.id DESC LIMIT 20;
+```
+
+### No esperar los siete días
+
+Si se te ha escapado, esto pasa a hace ocho días las partidas en las que salió:
+
+```sql
+UPDATE partidas_latas SET fecha = CURRENT_DATE - 8
+WHERE divina_segundo IS NOT NULL AND puntos IS NOT NULL
+  AND usuario_id = (SELECT id FROM users WHERE email = 'tu@email.com');
+```
+
+### Llenar el ranking de la semana
+
+Con los [tres amigos de prueba](#crear-tres-amigos-de-prueba) ya creados:
+
+```sql
+INSERT INTO partidas_latas (usuario_id, fecha, inicio, duracion, puntos)
+SELECT id, CURRENT_DATE, now(), 60, 10 * floor(100 + random() * 400)
+FROM users WHERE email LIKE '%@prueba.local';
+```
+
+### Comprobar que es semanal
+
+Pasa las partidas a la semana pasada: al volver a entrar en el minijuego, el ranking sale vacío y tu récord sigue.
+
+```sql
+UPDATE partidas_latas SET fecha = fecha - 7;
+```
+
+### Intentar hacer trampas
+
+Con la app abierta, en la consola del navegador (F12). Pide una partida y manda puntos inventados sin jugar. Tiene que contestar
+que la partida todavía no ha terminado:
+
+```js
+const pedir = async (metodo, ruta, datos) => (await fetch('/api/minijuego' + ruta, {
+    method: metodo,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(datos),
+})).json();
+
+const partida = await pedir('POST', '/partidas', { fecha: new Date().toISOString().slice(0, 10), duracion: 60 });
+await pedir('PUT', `/partidas/${partida.id}`, { puntos: 5000, divina: false });
+```
+
+Si esperas un minuto y repites la última línea, la guarda: contra eso no hay defensa, porque el juego está en el navegador.
+Con `puntos: 50000` no cuela ni esperando.
+
+### Olvidar el silencio y la duración elegida
+
+```js
+localStorage.removeItem('pique-minijuego');
+```
+
+## 9. Comandos del proyecto
 
 | Para qué | Comando |
 |---|---|
@@ -447,7 +533,7 @@ app(App\Services\EntrenoDelDia::class)->datos($yo, today()->toDateString());
 DB::getQueryLog();
 ```
 
-## 9. Copia de seguridad
+## 10. Copia de seguridad
 
 Los contenedores tienen que estar en marcha. Cambia `pique` si en tu `.env` el usuario o la base de datos se llaman de otra forma.
 

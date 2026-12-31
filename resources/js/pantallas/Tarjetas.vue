@@ -7,21 +7,27 @@ import Volver from '../componentes/Volver.vue';
 import { fechaCorta } from '../fechas';
 import { nombreCorto } from '../nombres';
 import { sesion } from '../sesion';
-import { cargarConstancia, constancia, elegirTarjeta, estaDesbloqueada, LOGROS, TARJETAS } from '../tarjetas';
+import { cargarConstancia, constancia, elegirTarjeta, estaDesbloqueada, LATA_DIVINA, LOGROS, TARJETAS } from '../tarjetas';
 
 const error = ref('');
 const enviando = ref(false);
 
-// Primero las gratis (logro null) y después un grupo por cada logro
+// Primero las gratis (logro null), después un grupo por cada logro de constancia y, al final, la del minijuego
 const grupos = computed(() =>
-    [null, ...Object.keys(LOGROS)].map((logro) => ({
+    [null, ...Object.keys(LOGROS), LATA_DIVINA].map((logro) => ({
         logro,
+        titulo: { null: 'Gratis', [LATA_DIVINA]: 'Minijuego' }[logro] ?? `${LOGROS[logro]} sin fallar`,
         tarjetas: Object.keys(TARJETAS).filter((clave) => constancia.requisitos[clave] === logro),
     })),
 );
 
 // El siguiente logro que le queda por conseguir
 const siguiente = computed(() => Object.keys(LOGROS).find((logro) => !(logro in constancia.conseguidos)));
+
+// Lo que falta para ganarla
+function pendiente(logro) {
+    return logro === LATA_DIVINA ? 'Caza la lata divina' : faltan(logro);
+}
 
 function faltan(logro) {
     const dias = Math.max(1, constancia.metas[logro] - constancia.dias);
@@ -76,9 +82,9 @@ async function elegir(clave) {
 
             <section v-for="grupo in grupos" :key="grupo.logro ?? 'gratis'" class="grupo">
                 <div class="cabecera">
-                    <h2>{{ grupo.logro ? `${LOGROS[grupo.logro]} sin fallar` : 'Gratis' }}</h2>
+                    <h2>{{ grupo.titulo }}</h2>
                     <span v-if="grupo.logro" class="ayuda">
-                        {{ constancia.conseguidos[grupo.logro] ? `Conseguido el ${fechaCorta(constancia.conseguidos[grupo.logro])}` : faltan(grupo.logro) }}
+                        {{ constancia.conseguidos[grupo.logro] ? `Conseguido el ${fechaCorta(constancia.conseguidos[grupo.logro])}` : pendiente(grupo.logro) }}
                     </span>
                 </div>
 

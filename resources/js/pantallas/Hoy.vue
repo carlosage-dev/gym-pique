@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { mensajeDe } from '../api';
 import { buscarEjercicio, cargarCatalogo } from '../catalogo';
+import BotonLata from '../componentes/BotonLata.vue';
 import Carga from '../componentes/Carga.vue';
 import Circulo from '../componentes/Circulo.vue';
 import Quitados from '../componentes/Quitados.vue';
@@ -182,6 +183,7 @@ function terminarElDeAyer() {
                     {{ acceso.nombre }}
                 </RouterLink>
             </div>
+            <BotonLata />
         </Carga>
     </div>
 </template>

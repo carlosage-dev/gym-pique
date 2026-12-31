@@ -99,7 +99,7 @@ watch(
 
     <NuevoLogro />
 
-    <nav v-if="!$route.meta.publica" aria-label="Secciones">
+    <nav v-if="!$route.meta.publica && !$route.meta.sinPestanas" aria-label="Secciones">
         <RouterLink
             v-for="pestana in PESTANAS"
             :key="pestana.ruta"

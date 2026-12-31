@@ -73,6 +73,11 @@ class User extends Authenticatable
         return $this->hasMany(Logro::class, 'usuario_id');
     }
 
+    public function partidas(): HasMany
+    {
+        return $this->hasMany(PartidaLatas::class, 'usuario_id');
+    }
+
     public function comidas(): HasMany
     {
         return $this->hasMany(Comida::class, 'usuario_id');

@@ -38,8 +38,13 @@ export const TARJETAS = {
     militar: { ...tarjeta('Militar', 'Constancia', 'Militar', 'militar'), especial: true },
     rey: { ...tarjeta('Rey', 'Constancia', 'Rey', 'rey'), especial: true },
     dios: { ...tarjeta('Dios', 'Constancia', 'Dios', 'dios'), especial: true },
+    divina: { ...tarjeta('Lata divina', 'Minijuego', 'Divina', 'divina'), especial: true },
 };
 
+// El que se consigue en el minijuego, cazando la lata divina
+export const LATA_DIVINA = 'lata_divina';
+
+// Los de constancia
 export const LOGROS = {
     '2_semanas': '2 semanas',
     '4_semanas': '4 semanas',

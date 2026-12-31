@@ -36,6 +36,11 @@ export async function prepararSonido() {
     }
 }
 
+// El audio, si ya puede sonar. Lo comparte el minijuego, que tiene sus propios sonidos
+export function audioListo() {
+    return audio?.state === 'running' ? audio : null;
+}
+
 // sonar(3): tres toques de triángulo
 export function sonar(toques) {
     navigator.vibrate?.(VIBRACIONES[toques]);

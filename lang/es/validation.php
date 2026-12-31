@@ -25,6 +25,8 @@ return [
     'before' => 'La fecha tiene que ser anterior a hoy.',
     'in' => 'Esa opción no es válida.',
     'exists' => 'Ese dato ya no existe.',
+    'boolean' => 'Esa opción no es válida.',
+    'multiple_of' => 'Tiene que ser múltiplo de :value.',
     'distinct' => 'Hay algo repetido en la lista.',
     'decimal' => 'Usa como máximo dos decimales.',
     'after_or_equal' => 'La fecha no es válida.',
@@ -46,5 +48,7 @@ return [
         'alimentos' => 'los alimentos',
         'alimentos.*.gramos' => 'los gramos',
         'buscar' => 'lo que buscas',
+        'puntos' => 'los puntos',
+        'duracion' => 'la duración',
     ],
 ];
