@@ -41,7 +41,7 @@ return [
         // Todos los productos, para el comando productos:cargar. Lo actualizan cada noche
         'descarga' => env('OPEN_FOOD_FACTS_DESCARGA', 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz'),
         // Piden que cada app diga quién es y cómo contactar
-        'app' => 'Pique/1.0 (https://github.com/carlosage-dev/gym-pique)',
+        'app' => 'TuPiqueFit/1.0 (https://github.com/carlosage-dev/gym-pique)',
     ],
 
 ];

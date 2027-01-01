@@ -6,12 +6,17 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['ejercicio_id', 'numero', 'peso_kg', 'repeticiones'])]
+#[Fillable(['id', 'ejercicio_id', 'numero', 'peso_kg', 'repeticiones'])]
 class Serie extends Model
 {
     protected $table = 'series';
 
     public $timestamps = false;
+
+    // El id es un texto que crea el móvil (un UUID), no un número que va sumando la base de datos
+    protected $keyType = 'string';
+
+    public $incrementing = false;
 
     protected function casts(): array
     {

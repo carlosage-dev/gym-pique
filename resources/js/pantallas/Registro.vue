@@ -1,7 +1,11 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { mensajeDe } from '../api';
+import Logo from '../componentes/Logo.vue';
 import { registro } from '../sesion';
+
+const SIN_CREAR = 'No se ha podido crear la cuenta. Revisa la conexión e inténtalo otra vez.';
 
 const router = useRouter();
 
@@ -18,7 +22,7 @@ async function enviar() {
         await router.push('/');
     } catch (error) {
         errores.value = error.errores ?? {
-            general: ['Algo ha fallado. Espera un momento e inténtalo otra vez.'],
+            general: [mensajeDe(error, SIN_CREAR)],
         };
     } finally {
         enviando.value = false;
@@ -28,7 +32,7 @@ async function enviar() {
 
 <template>
     <section class="acceso">
-        <h1>Pique</h1>
+        <Logo />
 
         <form @submit.prevent="enviar">
             <label>

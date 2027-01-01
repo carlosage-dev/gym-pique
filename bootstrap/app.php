@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CabecerasSeguras;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/login');
+        $middleware->append(CabecerasSeguras::class);
 
         // En Render la petición llega a través de su proxy: así Laravel sabe que fuera es HTTPS
         $middleware->trustProxies(

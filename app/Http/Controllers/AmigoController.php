@@ -34,14 +34,6 @@ class AmigoController extends Controller
     }
 
     /**
-     * Solo las solicitudes, para el punto de la pestaña Pique al volver a la app.
-     */
-    public function solicitudes(Request $request)
-    {
-        return response()->json($request->user()->solicitudesRecibidas());
-    }
-
-    /**
      * Pide amistad a la cuenta que tenga ese email.
      */
     public function pedir(Request $request)
@@ -52,7 +44,7 @@ class AmigoController extends Controller
         $otro = User::where('email', mb_strtolower($email))->first();
 
         if (! $otro) {
-            $this->fallo('No hay ninguna cuenta con ese email. Dile que se registre en Pique.');
+            $this->fallo('No hay ninguna cuenta con ese email. Dile que se registre en TuPiqueFit.');
         }
 
         if ($otro->is($usuario)) {

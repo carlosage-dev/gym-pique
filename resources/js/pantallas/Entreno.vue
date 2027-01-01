@@ -1,12 +1,12 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
-import { mensajeDe } from '../api';
 import { cargarCatalogo } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
 import Campana from '../componentes/Campana.vue';
 import Descanso from '../componentes/Descanso.vue';
 import EjercicioEntreno from '../componentes/EjercicioEntreno.vue';
+import PedirAviso from '../componentes/PedirAviso.vue';
 import Quitados from '../componentes/Quitados.vue';
 import {
     cargarEntreno,
@@ -25,7 +25,6 @@ import {
 import { cargarRutina, diaDe, tituloDia } from '../rutina';
 
 const router = useRouter();
-const error = ref('');
 
 const plan = computed(() => planDeHoy());
 const hechos = computed(() => plan.value.filter(estaHecho).length);
@@ -101,14 +100,13 @@ function quitado() {
     }
 }
 
-async function pasarAlSiguiente() {
+function pasarAlSiguiente() {
     const siguiente = plan.value.find((uno) => !estaHecho(uno));
 
-    // No queda ninguno: entreno terminado, y ya no hace falta descansar
+    // No queda ninguno: entreno terminado
     if (!siguiente) {
-        pararDescanso();
         entreno.abierto = null;
-        await terminar();
+        terminarEntreno();
 
         return;
     }
@@ -124,22 +122,9 @@ async function desplegar(id) {
     document.getElementById(`ejercicio-${id}`)?.scrollIntoView({ block: 'center' });
 }
 
-async function terminar() {
-    error.value = '';
-
-    try {
-        await terminarEntreno();
-    } catch (fallo) {
-        error.value = mensajeDe(fallo);
-    }
-}
-
-async function terminarYSalir() {
-    await terminar();
-
-    if (!error.value) {
-        router.push('/');
-    }
+function terminarYSalir() {
+    terminarEntreno();
+    router.push('/');
 }
 </script>
 
@@ -165,6 +150,8 @@ async function terminarYSalir() {
                 </p>
             </div>
 
+            <PedirAviso />
+
             <EjercicioEntreno
                 v-for="uno in plan"
                 :id="`ejercicio-${uno.ejercicio_id}`"
@@ -185,7 +172,6 @@ async function terminarYSalir() {
             <button v-if="entreno.series.length && !estaTerminado()" type="button" class="boton secundario" @click="terminarYSalir">
                 Terminar entreno
             </button>
-            <p v-if="error" class="error" role="alert">{{ error }}</p>
 
             <Descanso />
         </Carga>

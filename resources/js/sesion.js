@@ -40,7 +40,8 @@ export async function guardarPerfil(datos) {
     sesion.usuario = await api('PUT', '/perfil', datos);
 }
 
-export async function logout() {
+// alSalir: lo que haya que hacer cuando ya es seguro que ha salido, pero antes de olvidar quién era
+export async function logout(alSalir) {
     try {
         await api('POST', '/logout');
     } catch (error) {
@@ -49,11 +50,13 @@ export async function logout() {
         }
     }
 
+    alSalir();
     sesion.usuario = null;
 }
 
-export async function borrarCuenta(password) {
+export async function borrarCuenta(password, alSalir) {
     await api('DELETE', '/cuenta', { password });
+    alSalir();
 
     try {
         // Lo suyo que haya guardado este navegador: el entreno de hoy, la comida a medias...

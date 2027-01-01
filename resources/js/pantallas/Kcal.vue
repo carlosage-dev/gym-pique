@@ -87,7 +87,7 @@ function resumen(comida) {
             </RouterLink>
 
             <p class="ayuda nota">
-                Pique solo suma lo que apuntas: no te dice cuánto comer. Para eso, consulta a un dietista-nutricionista. Las comidas
+                TuPiqueFit solo suma lo que apuntas: no te dice cuánto comer. Para eso, consulta a un dietista-nutricionista. Las comidas
                 son del día y mañana se empieza de cero.
             </p>
         </Carga>

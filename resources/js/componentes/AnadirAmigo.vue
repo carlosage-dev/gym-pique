@@ -42,7 +42,7 @@ async function enviar() {
     </button>
 
     <Aviso ref="aviso" titulo="Añadir amigo">
-        <p>Escribe el email con el que se registró en Pique. Cuando acepte, veréis la racha y la fuerza del otro.</p>
+        <p>Escribe el email con el que se registró en TuPiqueFit. Cuando acepte, veréis la racha y la fuerza del otro.</p>
 
         <form @submit.prevent="enviar">
             <label>

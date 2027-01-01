@@ -277,7 +277,7 @@ const BRILLO = [
                 <path :d="RAYO" stroke="#0b0b0c" stroke-width="9" stroke-linejoin="round" />
                 <path :d="RAYO" fill="#fffef2" />
                 <path d="M66 58L24 136H33L74 58Z" fill="#ffe27a" />
-                <text x="50" y="232" text-anchor="middle">PIQUE</text>
+                <text x="50" y="232" text-anchor="middle">TPFIT</text>
                 <g fill="none" stroke="#ffe27a">
                     <path :d="CUERPO" stroke-width="6" />
                     <path :d="CUERPO" stroke="#fffbe0" stroke-width="2.4" />

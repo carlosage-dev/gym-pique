@@ -15,11 +15,13 @@ class RutinaController extends Controller
     }
 
     /**
-     * Guarda un día entero: lo que llega sustituye a lo que había.
+     * Guarda un día entero: lo que llega sustituye a lo que había, salvo que lo que había sea más
+     * reciente. Pasa si cambias el mismo día en dos móviles y uno estaba sin conexión.
      */
     public function guardarDia(Request $request, int $dia)
     {
         $datos = $request->validate([
+            'hora' => ['required', 'date'],
             'nombre' => ['nullable', 'string', 'max:40'],
             'descanso_ejercicios' => ['integer', 'between:0,600'],
             'ejercicios' => ['present', 'array', 'max:20'],
@@ -32,7 +34,19 @@ class RutinaController extends Controller
 
         $rutina = $this->rutinaActiva($request->user());
 
-        DB::transaction(function () use ($rutina, $dia, $datos) {
+        $hora = EntrenoController::horaDelCambio($datos['hora']);
+
+        DB::transaction(function () use ($rutina, $dia, $datos, $hora) {
+            // Se vuelve a leer, ya bloqueada: así dos cambios a la vez van uno detrás de otro
+            $cambios = Rutina::whereKey($rutina->id)->lockForUpdate()->first()->cambios;
+
+            if (isset($cambios[$dia]) && $hora->lt($cambios[$dia])) {
+                return;
+            }
+
+            $cambios[$dia] = $hora->toISOString();
+            $rutina->update(['cambios' => $cambios]);
+
             // Un día sin ejercicios es un día de descanso: no se guarda
             if ($datos['ejercicios'] === []) {
                 $rutina->dias()->where('dia_semana', $dia)->delete();

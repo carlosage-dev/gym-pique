@@ -81,7 +81,7 @@ function dibujarLata(ctx, color) {
     ctx.fillStyle = '#fff';
     ctx.font = "italic 800 31px 'Barlow Condensed', sans-serif";
     ctx.textAlign = 'center';
-    ctx.fillText('PIQUE', 50, 230);
+    ctx.fillText('TPFIT', 50, 230);
 
     ctx.lineWidth = 4.5;
     ctx.stroke(cuerpo);

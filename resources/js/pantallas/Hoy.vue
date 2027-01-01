@@ -65,20 +65,10 @@ function detalle(uno) {
     return pesoDe(uno) > 0 ? `${objetivo} · ${kilos(pesoDe(uno))}` : objetivo;
 }
 
-async function intentar(accion) {
-    error.value = '';
-
-    try {
-        await accion();
-    } catch (fallo) {
-        error.value = mensajeDe(fallo);
-    }
-}
-
 // Si no es de la rutina de hoy (añadido o de la ruleta), el peso nuevo vale solo para hoy
 function subirPeso(uno, peso) {
     if (estaEnDia(dia.value, uno.ejercicio_id)) {
-        intentar(() => planificarPeso(dia.value, uno.ejercicio_id, peso));
+        planificarPeso(dia.value, uno.ejercicio_id, peso);
     } else {
         ajustar(uno.ejercicio_id, { peso_objetivo: peso });
     }
@@ -92,22 +82,26 @@ function abrir(uno) {
 // Al marcar o quitar uno: si los que quedan ya están hechos, el entreno se da por terminado
 function revisar() {
     if (plan.value.length && plan.value.every(estaHecho)) {
-        intentar(terminarEntreno);
+        terminarEntreno();
     }
 }
 
-function terminarElDeAyer() {
-    intentar(async () => {
-        await terminarEntreno();
+async function terminarElDeAyer() {
+    error.value = '';
+    terminarEntreno();
+
+    try {
         await cargarEntreno();
-    });
+    } catch (fallo) {
+        error.value = mensajeDe(fallo);
+    }
 }
 </script>
 
 <template>
     <div class="pantalla">
         <header>
-            <span class="marca">Pique</span>
+            <span class="marca">TPFit</span>
             <div class="derecha">
                 <RouterLink to="/pique"><Racha /></RouterLink>
                 <RouterLink to="/perfil" class="avatar" aria-label="Perfil y ajustes">{{ iniciales }}</RouterLink>

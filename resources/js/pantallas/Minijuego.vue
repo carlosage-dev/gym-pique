@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { api, mensajeDe } from '../api';
+import { conexion } from '../conexion';
 import Carga from '../componentes/Carga.vue';
 import Marcador from '../componentes/Marcador.vue';
 import Puestos from '../componentes/Puestos.vue';
@@ -18,6 +19,9 @@ const DURACIONES = [
     { segundos: 60, nombre: '1 minuto', nota: 'Cuenta para el ranking' },
     { segundos: 120, nombre: '2 minutos', nota: 'Por diversión' },
 ];
+// Lo que se espera al servidor para empezar. Si no contesta, se juega sin guardar
+const ESPERA_AL_EMPEZAR = 8000;
+
 const ALTAVOZ = 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12';
 const MUDO = 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5';
 
@@ -50,11 +54,11 @@ const estado = ref(null);
 const mensaje = ref('');
 const error = ref('');
 
-// De Laravel: { records: { 60: 3450 }, divina: { tuya, vuelve }, puestos: [...] }
+// null = sin conexión. De Laravel: { records: { 60: 3450 }, divina: { tuya, vuelve }, puestos: [...] }
 const resumen = ref(null);
 const record = computed(() => resumen.value?.records[ajustes.duracion] ?? 0);
 
-// La partida que se está jugando o que acaba de terminar
+// La partida que se está jugando o que acaba de terminar. Sin id, se juega sin conexión y no se guarda
 const partida = reactive({ id: null, cazada: false, recordAnterior: 0, guardado: 'no', ganada: false });
 
 const marco = ref(null);
@@ -70,7 +74,33 @@ let borrarMensaje = 0;
 
 async function cargarResumen() {
     // Al terminar cada partida llega uno nuevo: solo hay que pedirlo al entrar
-    resumen.value ??= await api('GET', `/minijuego?fecha=${fechaDeHoy()}`);
+    try {
+        resumen.value ??= await api('GET', `/minijuego?fecha=${fechaDeHoy()}`);
+    } catch (fallo) {
+        if (!fallo.sinConexion) {
+            throw fallo;
+        }
+    }
+}
+
+// En cuanto vuelve la conexión, salen el récord y el ranking
+watch(
+    () => conexion.hay,
+    (hay) => hay && cargarResumen().catch(() => {}),
+);
+
+// La hora de inicio la apunta Laravel, que además dice en qué segundo sale la lata divina, si le toca.
+// Sin conexión se puede jugar igual, pero sin lata divina y sin guardar nada
+async function pedirPartida() {
+    try {
+        return await api('POST', '/minijuego/partidas', { fecha: fechaDeHoy(), duracion: ajustes.duracion }, ESPERA_AL_EMPEZAR);
+    } catch (fallo) {
+        if (!fallo.sinConexion) {
+            throw fallo;
+        }
+
+        return { id: null, divina: null };
+    }
 }
 
 // --- Lo que avisa el juego ---
@@ -110,12 +140,8 @@ async function jugar() {
     fase.value = 'cuenta';
 
     try {
-        // Laravel apunta la hora de inicio y dice en qué segundo sale la lata divina, si le toca.
         // Se pide durante la cuenta atrás, y no se empieza hasta que contesta
-        const [nueva] = await Promise.all([
-            api('POST', '/minijuego/partidas', { fecha: fechaDeHoy(), duracion: ajustes.duracion }),
-            contar(este),
-        ]);
+        const [nueva] = await Promise.all([pedirPartida(), contar(este)]);
 
         if (este === turno) {
             Object.assign(partida, { id: nueva.id, cazada: false, recordAnterior: record.value, guardado: 'no', ganada: false });
@@ -125,7 +151,7 @@ async function jugar() {
     } catch (fallo) {
         if (este === turno) {
             dejar();
-            error.value = mensajeDe(fallo, 'No se ha podido empezar la partida. Revisa la conexión e inténtalo otra vez.');
+            error.value = mensajeDe(fallo, 'No se ha podido empezar la partida. Inténtalo otra vez.');
         }
     }
 }
@@ -144,7 +170,10 @@ async function contar(este) {
 async function terminar() {
     const este = turno;
 
-    guardar();
+    if (partida.id) {
+        guardar();
+    }
+
     // Un momento para ver la última explosión
     await espera(1300);
 
@@ -216,7 +245,7 @@ onMounted(async () => {
     });
 
     // Las letras de las latas son de esta fuente: hay que esperar a que llegue, pero no para siempre
-    await Promise.race([document.fonts.load("italic 800 31px 'Barlow Condensed'", 'PIQUE¡Ó').catch(() => {}), espera(2500)]);
+    await Promise.race([document.fonts.load("italic 800 31px 'Barlow Condensed'", 'TPFI¡Ó').catch(() => {}), espera(2500)]);
 
     // Puede haberse ido mientras tanto
     if (!lienzoLatas.value) {
@@ -296,7 +325,7 @@ onUnmounted(() => {
                         <p v-if="record" class="ayuda centro">Tu récord: {{ conPuntos(record) }} puntos</p>
 
                         <!-- Cuando ya la ha cazado no vuelve a salir, así que no hay nada que anunciar -->
-                        <section v-if="!resumen.divina.tuya" class="anuncio">
+                        <section v-if="resumen && !resumen.divina.tuya" class="anuncio">
                             <img :src="divina" alt="" />
                             <div v-if="resumen.divina.vuelve">
                                 <h2>La lata divina ya ha salido</h2>
@@ -308,6 +337,9 @@ onUnmounted(() => {
                             </div>
                         </section>
 
+                        <p v-if="!conexion.hay" class="fuera" role="status">
+                            Sin conexión puedes jugar, pero no se guarda nada: ni récord, ni ranking, ni lata divina.
+                        </p>
                         <p v-if="error" class="error centro" role="alert">{{ error }}</p>
                         <button type="button" class="boton" @click="jugar">Jugar</button>
                     </Carga>
@@ -317,7 +349,8 @@ onUnmounted(() => {
                 <template v-else>
                     <h1 class="fin">Se acabó</h1>
                     <p class="total">{{ conPuntos(estado.puntos) }}</p>
-                    <p class="centro">
+                    <p v-if="!partida.id" class="fuera">Has jugado sin conexión: esta partida no se guarda ni cuenta para el ranking.</p>
+                    <p v-else class="centro">
                         <strong v-if="estado.puntos > partida.recordAnterior">¡Nuevo récord!</strong>
                         <template v-else>Tu récord: {{ conPuntos(partida.recordAnterior) }}.</template>
                         {{ ajustes.duracion === 60 ? 'Cuenta para el ranking de esta semana.' : 'La de 2 minutos no cuenta para el ranking.' }}
@@ -511,6 +544,15 @@ h2 {
 .centro {
     font-size: 14px;
     line-height: 1.5;
+    text-align: center;
+}
+
+.fuera {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgb(38 36 50 / 92%);
+    font-size: 14px;
+    line-height: 1.45;
     text-align: center;
 }
 

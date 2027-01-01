@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { conexion } from '../conexion';
 
 const props = defineProps({
     // Funciones que piden los datos que necesita la pantalla
@@ -7,28 +8,37 @@ const props = defineProps({
 });
 
 const lista = ref(false);
-const fallo = ref(false);
+// '', 'conexion' (no se ha podido llegar al servidor) u 'otro'
+const fallo = ref('');
 
 async function cargar() {
-    fallo.value = false;
+    fallo.value = '';
 
     try {
         // Se piden todos a la vez y se espera al último
         await Promise.all(props.tareas.map((tarea) => tarea()));
         lista.value = true;
-    } catch {
-        fallo.value = true;
+    } catch (error) {
+        fallo.value = error.sinConexion ? 'conexion' : 'otro';
     }
 }
 
 cargar();
+
+// En cuanto vuelve la conexión, se carga sola
+watch(
+    () => conexion.hay,
+    (hay) => hay && fallo.value && cargar(),
+);
 </script>
 
 <template>
     <slot v-if="lista" />
 
     <div v-else-if="fallo" class="tarjeta">
-        <p class="ayuda">No se han podido cargar los datos. Revisa la conexión.</p>
+        <p class="ayuda">
+            {{ fallo === 'conexion' ? 'Esto necesita conexión. En cuanto vuelva, se cargará solo.' : 'No se han podido cargar los datos.' }}
+        </p>
         <button type="button" @click="cargar">Reintentar</button>
     </div>
 

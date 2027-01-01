@@ -13,7 +13,9 @@ import Login from './pantallas/Login.vue';
 import Registro from './pantallas/Registro.vue';
 import Perfil from './pantallas/Perfil.vue';
 import Tarjetas from './pantallas/Tarjetas.vue';
+import { enMarcha } from './crono';
 import { comprobarSesion } from './inicio';
+import { pwa } from './pwa';
 import { sesion } from './sesion';
 
 const router = createRouter({
@@ -51,6 +53,14 @@ const router = createRouter({
 });
 
 router.beforeEach(async (destino) => {
+    // Hay una versión nueva guardada: al cambiar de pantalla se carga la página entera, y ya sale esa.
+    // Con un cronómetro en marcha se deja para después, porque se perdería
+    if (pwa.nueva && !enMarcha.value) {
+        window.location.assign(destino.fullPath);
+
+        return false;
+    }
+
     await comprobarSesion();
 
     if (!destino.meta.publica && !sesion.usuario) {

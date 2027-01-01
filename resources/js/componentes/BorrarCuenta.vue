@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { mensajeDe } from '../api';
+import { olvidarPendientes } from '../cola';
 import { borrarCuenta, sesion } from '../sesion';
 import Aviso from './Aviso.vue';
 
@@ -21,7 +22,7 @@ async function borrar() {
 
     try {
         // Si va bien, App.vue ve que ya no hay usuario y lleva al login
-        await borrarCuenta(password.value);
+        await borrarCuenta(password.value, olvidarPendientes);
     } catch (fallo) {
         error.value = mensajeDe(fallo, 'No se ha podido borrar. Revisa la conexión e inténtalo otra vez.');
     } finally {

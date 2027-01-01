@@ -32,18 +32,16 @@ Route::prefix('api')->group(function () {
         Route::put('/rutina/dias/{dia}', [RutinaController::class, 'guardarDia'])->where('dia', '[1-7]');
 
         Route::get('/entreno', [EntrenoController::class, 'mostrar']);
-        Route::post('/entreno/terminar', [EntrenoController::class, 'terminar']);
-        Route::post('/series', [EntrenoController::class, 'guardarSerie']);
-        Route::post('/series/varias', [EntrenoController::class, 'guardarVarias']);
-        Route::delete('/series/varias', [EntrenoController::class, 'borrarVarias']);
-        Route::delete('/series/{id}', [EntrenoController::class, 'borrarSerie'])->whereNumber('id');
+        // PUT y DELETE, y no POST: si se manda dos veces lo mismo, el resultado no cambia
+        Route::put('/entreno', [EntrenoController::class, 'cambiar']);
+        Route::put('/series', [EntrenoController::class, 'guardarSeries']);
+        Route::delete('/series', [EntrenoController::class, 'borrarSeries']);
         Route::get('/progreso', [ProgresoController::class, 'mostrar']);
         Route::get('/ejercicios/{ejercicio}/progreso', [ProgresoController::class, 'ejercicio'])->whereNumber('ejercicio');
         Route::get('/ejercicios/{ejercicio}/ranking', [ProgresoController::class, 'ranking'])->whereNumber('ejercicio');
         Route::get('/ejercicios/{ejercicio}/registro', [EntrenoController::class, 'registro'])->whereNumber('ejercicio');
 
         Route::get('/amigos', [AmigoController::class, 'index']);
-        Route::get('/amigos/solicitudes', [AmigoController::class, 'solicitudes']);
         // Con límite, para que nadie pueda ir probando emails
         Route::post('/amigos', [AmigoController::class, 'pedir'])->middleware('throttle:10,1');
         Route::put('/amigos/{otro}', [AmigoController::class, 'aceptar'])->whereNumber('otro');

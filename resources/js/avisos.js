@@ -1,3 +1,6 @@
+import { ref } from 'vue';
+import { pwa } from './pwa';
+
 /*
  * Los avisos del cronómetro y de los descansos: sonido, vibración y notificación.
  * El sonido se genera con la Web Audio API del navegador, así que no hay ningún archivo de audio.
@@ -75,42 +78,48 @@ export function sonar(toques) {
     }
 }
 
-// Devuelve false si el navegador no deja. En casi todos los móviles, new Notification() da un error:
-// ahí las notificaciones solo las puede mandar un service worker, que llegará con la PWA
-export function notificar(titulo, texto) {
-    try {
-        // Con el mismo tag, cada una sustituye a la anterior en vez de acumularse
-        const notificacion = new Notification(titulo, { body: texto, tag: 'pique' });
+// --- Notificaciones ---
 
-        notificacion.onclick = () => {
-            window.focus();
-            notificacion.close();
-        };
+// Lo que ha contestado al pedirle permiso: 'default' (aún nada), 'granted' o 'denied'
+export const permiso = ref(window.Notification?.permission ?? 'denied');
 
-        return Notification.permission === 'granted';
-    } catch {
+/*
+ * Le encarga a public/sw.js una notificación para esa hora. No la manda la página porque en el móvil no la dejan
+ * y porque Chrome la congela un minuto después de cambiar de app; al service worker, no.
+ * Si ya había otra encargada, la sustituye. Devuelve false si no se puede.
+ */
+export function notificar(hora, titulo, texto) {
+    const trabajador = pwa.registro?.active;
+
+    if (!trabajador || window.Notification?.permission !== 'granted') {
         return false;
     }
+
+    trabajador.postMessage({ tipo: 'avisar', hora, titulo, texto });
+
+    return true;
+}
+
+// Quita la que esté encargada y las que se vean
+export function callarNotificaciones() {
+    pwa.registro?.active?.postMessage({ tipo: 'callar' });
 }
 
 // Pide permiso y manda una de prueba. Devuelve el motivo por el que no se puede, o '' si todo va bien
 export async function activarNotificaciones() {
-    const noPuede = 'Este navegador todavía no puede recibir notificaciones de Pique. Te avisará la alarma.';
-
-    if (!('Notification' in window)) {
-        return noPuede;
+    if (!window.Notification || !pwa.registro) {
+        return 'Este navegador no puede recibir notificaciones. Te avisará la alarma.';
     }
 
-    // Sin permiso no enseña nada, pero sirve para saber si da error antes de preguntar
-    try {
-        new Notification('Pique').close();
-    } catch {
-        return noPuede;
-    }
+    permiso.value = await Notification.requestPermission();
 
-    if ((await Notification.requestPermission()) !== 'granted') {
+    if (permiso.value !== 'granted') {
         return 'No has dado permiso para las notificaciones. Se cambia en los ajustes de la página, en el navegador.';
     }
 
-    return notificar('Pique', 'Así te avisaré cuando acabe el tiempo.') ? '' : noPuede;
+    // La primera vez, el service worker puede estar todavía instalándose
+    await navigator.serviceWorker.ready;
+    notificar(Date.now(), 'TuPiqueFit', 'Así te avisaré cuando acabe el tiempo.');
+
+    return '';
 }

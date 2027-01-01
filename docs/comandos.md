@@ -1,4 +1,4 @@
-# Comandos para probar Pique
+# Comandos para probar TuPiqueFit
 
 Guía para probar cosas en local sin esperar semanas: desbloquear tarjetas, simular entrenos, crear amigos, llenar el día de kcal...
 
@@ -550,3 +550,95 @@ docker compose cp db:/tmp/copia.sql copia.sql
 docker compose cp copia.sql db:/tmp/copia.sql
 docker compose exec db psql -U pique -d pique -f /tmp/copia.sql
 ```
+
+## 11. Sin conexión y en el móvil
+
+Con Vite en marcha (lo normal al programar) la app **no** se guarda en el navegador ni manda notificaciones, porque se vería siempre
+la versión anterior. Para probarlo hace falta la app compilada, como en la web.
+
+### Compilar la app en local
+
+```powershell
+docker compose up -d
+docker compose exec app php artisan migrate
+docker compose stop node
+docker compose run --rm node npm run build
+Remove-Item public\hot -ErrorAction SilentlyContinue
+```
+
+La última línea borra el aviso que deja Vite de que está en marcha. Si se queda, la página sale en blanco. Después de cada cambio en Vue hay
+que repetir el `npm run build`.
+
+**Para volver a programar:** `docker compose up -d node`. Si en el PC sigue saliendo la versión compilada, recarga un par de veces.
+
+### Sin conexión, en el PC
+
+En http://localhost:8000, F12 → **Application** → **Service workers** → casilla **Offline**. Recarga: la app tiene que abrir igual.
+Lo pendiente está en **Application** → **Local storage** → `pique-pendientes`. En la consola:
+
+```js
+JSON.parse(localStorage.getItem('pique-pendientes'));
+```
+
+### En un móvil Android, con el cable
+
+Nada sale de tu ordenador: el móvil ve tu `localhost` a través del cable. Y al desenchufarlo se queda sin conexión, que es justo lo que se quiere probar.
+
+1. *Móvil:* Ajustes → Acerca del teléfono → pulsa siete veces **Número de compilación**. Después, busca **Depuración USB** en Ajustes y actívala.
+2. *Móvil:* conéctalo con un cable de datos, elige **Transferir archivos** y acepta el aviso de depuración.
+3. *PC:* en Chrome, abre `chrome://inspect/#devices` → **Port forwarding...** → `8000` y `localhost:8000` → marca **Enable port forwarding** → **Done**.
+4. *Móvil:* en Chrome, abre `localhost:8000`.
+
+Al terminar, quita la depuración USB. La app instalada así solo sirve para probar: bórrala cuando instales la de la web.
+
+### En un iPhone, o si el cable no va
+
+Esto crea una dirección temporal `https://....trycloudflare.com` que lleva a tu ordenador. Sale en el recuadro que escribe el comando:
+
+```powershell
+docker run --rm cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://host.docker.internal:8000
+```
+
+Mientras está abierto, **cualquiera que tenga la dirección entra en tu app local**, así que no la compartas, usa una cuenta de prueba y ciérralo
+con Ctrl+C al acabar. Cada vez da una dirección distinta. Para quedarte sin conexión, el modo avión.
+
+### Huawei: que llegue el aviso del descanso
+
+Algunos móviles cierran Chrome para ahorrar batería. Si no llega la notificación: Ajustes → busca **Inicio de aplicaciones** → Chrome →
+quita **Gestionar automáticamente** y deja marcado **Ejecutar en segundo plano**.
+
+### Ver qué cambio de la rutina gana
+
+`cambios` guarda la hora a la que se cambió cada día por última vez (1 = lunes), en hora UTC. Si llega un cambio con una hora anterior, no se aplica.
+
+```sql
+SELECT cambios FROM rutinas JOIN users ON users.id = rutinas.usuario_id
+WHERE email = 'tu@email.com' AND activa;
+```
+
+### Mandar dos veces la misma serie
+
+En la consola del navegador (F12), con la sesión iniciada. Las dos veces contesta 204, y en la base de datos hay una sola:
+
+```js
+const envio = {
+    fecha: new Date().toLocaleDateString('sv'),
+    hora: new Date().toISOString(),
+    ejercicio_id: 1,
+    series: [{ id: crypto.randomUUID(), peso_kg: 40, repeticiones: 10 }],
+};
+const mandar = () => fetch('/api/series', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(envio),
+});
+
+(await mandar()).status;
+(await mandar()).status;
+```
+
+Recarga para verla. Se borra desde la app.
+
+### Empezar de cero en un navegador
+
+F12 → **Application** → **Storage** → **Clear site data**. Borra la app guardada, la copia y lo pendiente. Lo que ya está en la base de datos no se toca.

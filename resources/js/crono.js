@@ -1,5 +1,5 @@
 import { computed, reactive, watch } from 'vue';
-import { notificar, sonar } from './avisos';
+import { callarNotificaciones, notificar, sonar } from './avisos';
 import { entreno } from './entreno';
 import { empezar, nuevaCuenta, parar, reloj } from './reloj';
 
@@ -12,8 +12,10 @@ const PREFERENCIAS = {
     modo: 'hiit',
     // Cómo avisa el HIIT al terminar: 'alarma' o 'notificacion'
     aviso: 'alarma',
-    // La campana de Entreno: si suena al acabar el descanso
+    // La campana de Entreno: si avisa al acabar el descanso
     alarmaDescanso: true,
+    // Ha dicho que no quiere notificaciones: no se le vuelve a preguntar
+    sinNotificaciones: false,
     // En segundos. 20 y 10 durante 8 rondas es el protocolo Tabata
     trabajo: 20,
     descanso: 10,
@@ -85,6 +87,15 @@ export function pasarFase() {
     empezar(hiit.cuenta, preferencias[hiit.fase]);
 }
 
+// Lo que queda de esta fase, más lo que falta de las siguientes
+function finDelHiit() {
+    const { fase, ronda, cuenta } = crono.hiit;
+    const { trabajo, descanso, rondas } = preferencias;
+    const faltan = (rondas - ronda) * (trabajo + descanso) - (fase === 'descanso' ? descanso : 0);
+
+    return cuenta.fin + faltan * 1000;
+}
+
 // --- Libre ---
 
 export function tiempoLibre() {
@@ -114,6 +125,27 @@ function llegaTarde(fin) {
     return !document.hidden && reloj.ahora - fin > 3000;
 }
 
+// 'descanso' o 'hiit': lo que se le ha encargado al service worker al salir de la app. null = nada
+let encargado = null;
+
+function avisarDelHiit(hora) {
+    return notificar(hora, '¡HIIT terminado!', `${preferencias.rondas} rondas completadas`);
+}
+
+// Al cambiar de app, Chrome congela la página un minuto después: el aviso queda en manos del service worker.
+// En iPhone se congela todo a los pocos segundos y no hay forma de avisar
+function encargarAviso() {
+    const { fin, titulo } = entreno.descanso;
+
+    if (fin !== null && preferencias.alarmaDescanso) {
+        const texto = titulo === 'Entre ejercicios' ? 'A por el siguiente ejercicio.' : 'A por la siguiente serie.';
+
+        encargado = notificar(fin, '¡Descanso terminado!', texto) ? 'descanso' : null;
+    } else if (crono.hiit.cuenta.fin !== null && preferencias.aviso === 'notificacion') {
+        encargado = avisarDelHiit(finDelHiit()) ? 'hiit' : null;
+    }
+}
+
 function revisarDescanso() {
     const { fin } = entreno.descanso;
 
@@ -123,7 +155,12 @@ function revisarDescanso() {
 
     parar(entreno.descanso);
 
-    if (preferencias.alarmaDescanso && !llegaTarde(fin)) {
+    // Ha acabado sin que lo viera: al volver, la barra lo dice
+    if (document.hidden || llegaTarde(fin)) {
+        entreno.descanso.acabado = fin;
+    }
+
+    if (preferencias.alarmaDescanso && !llegaTarde(fin) && encargado !== 'descanso') {
         sonar(1);
     }
 }
@@ -150,7 +187,7 @@ function revisarHiit() {
     // El cambio de fase siempre suena, porque marca el ritmo. El tipo de aviso es para el final
     if (hiit.fase !== 'fin') {
         sonar(1);
-    } else if (preferencias.aviso !== 'notificacion' || !notificar('¡HIIT terminado!', `${preferencias.rondas} rondas completadas`)) {
+    } else if (encargado !== 'hiit' && (preferencias.aviso !== 'notificacion' || !avisarDelHiit(Date.now()))) {
         sonar(3);
     }
 }
@@ -163,7 +200,7 @@ function avanzar() {
 
 // --- El reloj ---
 
-const enMarcha = computed(
+export const enMarcha = computed(
     () => entreno.descanso.fin !== null || crono.hiit.cuenta.fin !== null || crono.libre.desde !== null,
 );
 
@@ -211,8 +248,14 @@ async function mantenerPantalla() {
 watch(hayQueAvisar, mantenerPantalla);
 
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-        avanzar();
-        mantenerPantalla();
+    if (document.hidden) {
+        encargarAviso();
+
+        return;
     }
+
+    callarNotificaciones();
+    avanzar();
+    encargado = null;
+    mantenerPantalla();
 });

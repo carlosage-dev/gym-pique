@@ -2,9 +2,20 @@
 import { computed } from 'vue';
 import { entreno, pararDescanso } from '../entreno';
 import { duracion } from '../fechas';
-import { alargar, estaParada, quedaDe } from '../reloj';
+import { alargar, estaParada, quedaDe, reloj } from '../reloj';
+
+// Si hace más, ya no viene a cuento decir que el descanso ha terminado
+const MAXIMO = 10 * 60;
 
 const queda = computed(() => quedaDe(entreno.descanso));
+
+// Los segundos que hace que acabó, si fue mientras estaba en otra app
+const hace = computed(() => {
+    const { acabado } = entreno.descanso;
+    const segundos = Math.round((reloj.ahora - acabado) / 1000);
+
+    return acabado !== null && segundos < MAXIMO ? segundos : null;
+});
 </script>
 
 <template>
@@ -17,6 +28,14 @@ const queda = computed(() => quedaDe(entreno.descanso));
         <button type="button" aria-label="Quitar 15 segundos" @click="alargar(entreno.descanso, -15)">−15</button>
         <button type="button" aria-label="Añadir 15 segundos" @click="alargar(entreno.descanso, 15)">+15</button>
         <button type="button" @click="pararDescanso">Saltar</button>
+    </div>
+
+    <div v-else-if="hace !== null" class="barra-fija" role="status">
+        <span class="texto">
+            <span class="rotulo">Descanso terminado</span>
+            <span class="tiempo">Hace {{ duracion(hace) }}</span>
+        </span>
+        <button type="button" @click="pararDescanso">Vale</button>
     </div>
 </template>
 

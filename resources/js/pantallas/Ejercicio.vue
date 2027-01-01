@@ -1,12 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api, mensajeDe } from '../api';
+import { mensajeDe } from '../api';
 import { MATERIALES, buscarEjercicio, cargarCatalogo, grupoPrincipal, gruposSecundarios } from '../catalogo';
 import Carga from '../componentes/Carga.vue';
 import Semana from '../componentes/Semana.vue';
 import Silueta from '../componentes/Silueta.vue';
 import Volver from '../componentes/Volver.vue';
+import { traer } from '../cola';
 import { anadirAHoy, cargarEntreno, entreno, estaEnHoy, resumenSeries } from '../entreno';
 import { DIAS, fechaCorta } from '../fechas';
 import { alternarEjercicio, cargarRutina, estaEnDia } from '../rutina';
@@ -20,6 +21,7 @@ const id = Number(ruta.params.id);
 // Solo si viene de "Otro ejercicio", en el entreno. Desde el catálogo no sale el botón
 const paraHoy = ruta.query.para === 'hoy';
 
+// null = no se ha podido pedir, porque no hay conexión
 const registro = ref([]);
 const guardando = ref(false);
 const error = ref('');
@@ -41,8 +43,19 @@ async function cargarRegistro() {
     await cargarCatalogo();
 
     // Si el ejercicio no existe, no hay nada que pedir
-    if (ejercicio.value) {
-        registro.value = await api('GET', `/ejercicios/${id}/registro`);
+    if (!ejercicio.value) {
+        return;
+    }
+
+    try {
+        registro.value = await traer(`/ejercicios/${id}/registro`);
+    } catch (fallo) {
+        if (!fallo.sinConexion) {
+            throw fallo;
+        }
+
+        // La técnica y los días están en el móvil: se enseñan igual
+        registro.value = null;
     }
 }
 
@@ -118,14 +131,15 @@ async function alternar(numero) {
 
                 <section class="tarjeta">
                     <h2 class="rotulo">Tu registro</h2>
-                    <dl v-if="registro.length">
+                    <p v-if="!registro" class="ayuda">Para verlo hace falta conexión.</p>
+                    <dl v-else-if="registro.length">
                         <div v-for="dia in registro" :key="dia.id">
                             <dt>{{ fechaCorta(dia.fecha) }}</dt>
                             <dd>{{ resumenSeries(dia.series) }}</dd>
                         </div>
                     </dl>
                     <p v-else class="ayuda">Aún no lo has hecho. Aquí verás tus últimos cinco días.</p>
-                    <RouterLink v-if="registro.length" :to="`/pique?ejercicio=${id}`" class="boton secundario">Ver mi progreso</RouterLink>
+                    <RouterLink v-if="registro?.length" :to="`/pique?ejercicio=${id}`" class="boton secundario">Ver mi progreso</RouterLink>
                 </section>
 
                 <div v-if="paraHoy" class="barra-fija">

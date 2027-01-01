@@ -1,17 +1,17 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { amigos, cargarAmigos, cargarSolicitudes, vaciarAmigos } from './amigos';
+import { amigos, cargarAmigos, vaciarAmigos } from './amigos';
 import { prepararSonido } from './avisos';
 import NuevoLogro from './componentes/NuevoLogro.vue';
+import SinConexion from './componentes/SinConexion.vue';
 import { vaciarCrono } from './crono';
-import { cargarEntreno, entreno, vaciarEntreno } from './entreno';
-import { fechaDeHoy } from './fechas';
+import { vaciarEntreno } from './entreno';
 import { cargarComidas, kcal, vaciarKcal } from './kcal';
 import { vaciarRuleta } from './ruleta';
 import { vaciarRutina } from './rutina';
 import { aplicarAcento, sesion } from './sesion';
-import { constancia, revisarLogros, vaciarConstancia } from './tarjetas';
+import { vaciarConstancia } from './tarjetas';
 
 const router = useRouter();
 
@@ -47,22 +47,15 @@ watch(
     { immediate: true },
 );
 
-// Al volver a la app (o desbloquear el móvil) puede que ya sea otro día
 onMounted(() => {
     // Hasta que no se toca la página, el navegador no deja que suene nada
     document.addEventListener('click', prepararSonido);
 
+    // Al volver a la app (o desbloquear el móvil), lo que no trae inicio.js.
+    // Si no hay conexión no pasa nada: se quedan los datos que había
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && entreno.fecha) {
-            // Si no hay conexión no pasa nada: se quedan los datos que había
-            cargarEntreno().catch(() => {});
-
-            // Las rachas de los amigos solo se ven en Pique; para el punto bastan las solicitudes
-            (rutaActual.path === '/pique' ? cargarAmigos : cargarSolicitudes)().catch(() => {});
-
-            if (constancia.revisada !== fechaDeHoy()) {
-                revisarLogros().catch(() => {});
-            }
+        if (!document.hidden && rutaActual.path === '/pique') {
+            cargarAmigos().catch(() => {});
         }
 
         if (!document.hidden && kcal.fecha) {
@@ -77,22 +70,31 @@ watch(() => sesion.usuario?.color_acento, aplicarAcento, { immediate: true });
 // Si deja de haber usuario (cierra sesión o caduca), se olvidan sus datos y se va al login
 watch(
     () => sesion.usuario,
-    (usuario) => {
-        if (!usuario) {
-            vaciarRutina();
-            vaciarEntreno();
-            vaciarCrono();
-            vaciarRuleta();
-            vaciarKcal();
-            vaciarAmigos();
-            vaciarConstancia();
+    (usuario, anterior) => {
+        if (usuario) {
+            return;
+        }
+
+        vaciarRutina();
+        vaciarEntreno();
+        vaciarCrono();
+        vaciarRuleta();
+        vaciarKcal();
+        vaciarAmigos();
+        vaciarConstancia();
+
+        if (anterior) {
             router.push('/login');
         }
     },
+    // También al empezar: puede haber abierto con la copia del móvil y resultar que la sesión ya no vale
+    { immediate: true },
 );
 </script>
 
 <template>
+    <SinConexion v-if="!$route.meta.sinPestanas" />
+
     <main>
         <RouterView />
     </main>

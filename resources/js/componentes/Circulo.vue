@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { mensajeDe } from '../api';
-import { desmarcarHecho, entreno, estaHecho, marcarHecho, seriesQueFaltan } from '../entreno';
+import { desmarcarHecho, entreno, estaHecho, marcadasDe, marcarHecho, seriesQueFaltan } from '../entreno';
 
 const props = defineProps({
     plan: { type: Object, required: true },
@@ -15,11 +15,11 @@ const emit = defineEmits(['hecho', 'abrir', 'error']);
 
 const guardando = ref(false);
 
-async function pulsar() {
+function pulsar() {
     const hecho = estaHecho(props.plan);
     const series = seriesQueFaltan(props.plan, props.escrito);
 
-    if (hecho && !props.plan.marcadas?.length) {
+    if (hecho && !marcadasDe(props.plan).length) {
         emit('abrir');
 
         return;
@@ -33,20 +33,21 @@ async function pulsar() {
     }
 
     emit('error', '');
-    guardando.value = true;
 
     try {
         if (hecho) {
-            await desmarcarHecho(props.plan);
+            desmarcarHecho(props.plan);
         } else {
-            await marcarHecho(props.plan, series);
+            marcarHecho(props.plan, series);
             emit('hecho');
         }
     } catch (error) {
         emit('error', mensajeDe(error));
-    } finally {
-        guardando.value = false;
     }
+
+    // Se guarda al momento, así que dos toques sin querer lo marcarían y lo desmarcarían
+    guardando.value = true;
+    setTimeout(() => (guardando.value = false), 500);
 }
 </script>
 
@@ -54,7 +55,7 @@ async function pulsar() {
     <button
         type="button"
         class="circulo"
-        :class="{ hecho: estaHecho(plan), guardando }"
+        :class="{ hecho: estaHecho(plan) }"
         :aria-pressed="estaHecho(plan)"
         :aria-label="`${nombre}: hecho`"
         :disabled="guardando"
@@ -103,10 +104,5 @@ span {
     border-color: var(--acento);
     background: var(--acento);
     color: #0b0b0c;
-}
-
-.guardando span {
-    border-color: var(--acento);
-    opacity: 0.5;
 }
 </style>

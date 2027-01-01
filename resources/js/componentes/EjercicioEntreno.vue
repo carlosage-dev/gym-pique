@@ -4,11 +4,11 @@ import { mensajeDe } from '../api';
 import { buscarEjercicio } from '../catalogo';
 import {
     ajustar,
-    borrarSerie,
+    borrarSeries,
     diaDeHoy,
     entreno,
     estaHecho,
-    guardarSerie,
+    guardarSeries,
     kilos,
     parejaDe,
     pesoRecomendado,
@@ -46,7 +46,7 @@ const error = ref('');
 
 // Cada vez que se guarda o se borra una serie, o cambia el peso planificado, se prepara la siguiente
 watch(
-    () => [hechas.value.length, props.plan.peso_objetivo],
+    [() => hechas.value.length, () => props.plan.peso_objetivo],
     () => {
         const { peso_kg, repeticiones } = propuesta(props.plan, hechas.value.length, hechas.value.at(-1));
 
@@ -55,17 +55,20 @@ watch(
     { immediate: true },
 );
 
-async function intentar(accion) {
+function intentar(accion) {
     error.value = '';
-    guardando.value = true;
 
     try {
-        await accion();
+        accion();
     } catch (fallo) {
         error.value = mensajeDe(fallo);
-    } finally {
-        guardando.value = false;
+
+        return;
     }
+
+    // Se guarda al momento, así que dos toques sin querer apuntarían dos series
+    guardando.value = true;
+    setTimeout(() => (guardando.value = false), 500);
 }
 
 // Las series y el descanso se cambian solo para hoy: la rutina se queda igual
@@ -92,8 +95,8 @@ function subirPeso(peso) {
 }
 
 function guardar() {
-    intentar(async () => {
-        await guardarSerie({ ejercicio_id: props.plan.ejercicio_id, ...nueva });
+    intentar(() => {
+        guardarSeries(props.plan.ejercicio_id, [nueva]);
         emit('hecha');
     });
 }
@@ -148,7 +151,7 @@ function guardar() {
                         type="button"
                         :disabled="guardando"
                         :aria-label="`Borrar la serie ${indice + 1}`"
-                        @click="intentar(() => borrarSerie(serie.id))"
+                        @click="intentar(() => borrarSeries([serie.id]))"
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path d="M6 6l12 12M18 6L6 18" />

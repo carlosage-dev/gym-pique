@@ -1,6 +1,10 @@
 <script setup>
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
+import { mensajeDe } from '../api';
+import { enviar, olvidarPendientes, pendientes } from '../cola';
+import Aviso from '../componentes/Aviso.vue';
 import BorrarCuenta from '../componentes/BorrarCuenta.vue';
+import EnTuMovil from '../componentes/EnTuMovil.vue';
 import { aplicarAcento, guardarPerfil, iniciales, logout, sesion } from '../sesion';
 import { TARJETAS } from '../tarjetas';
 
@@ -61,7 +65,7 @@ watch(datos, () => {
 
 function mostrarFallo(error) {
     errores.value = error.errores ?? {
-        general: ['Algo ha fallado. Espera un momento e inténtalo otra vez.'],
+        general: [mensajeDe(error, error.sinConexion ? 'Para esto hace falta conexión.' : 'Algo ha fallado. Espera un momento e inténtalo otra vez.')],
     };
 }
 
@@ -80,13 +84,33 @@ async function guardar() {
     }
 }
 
+const avisoSalir = ref(null);
+const saliendo = ref(false);
+
+// Si queda algo por enviar se intenta antes. Si no se puede, se avisa: al salir se perdería
 async function salir() {
+    saliendo.value = true;
+    await enviar();
+    saliendo.value = false;
+
+    if (pendientes.value.length) {
+        avisoSalir.value.abrir();
+    } else {
+        cerrarSesion();
+    }
+}
+
+async function cerrarSesion() {
+    avisoSalir.value.cerrar();
     errores.value = {};
+    saliendo.value = true;
 
     try {
-        await logout();
+        await logout(olvidarPendientes);
     } catch (error) {
         mostrarFallo(error);
+    } finally {
+        saliendo.value = false;
     }
 }
 </script>
@@ -188,14 +212,23 @@ async function salir() {
                 <p v-if="errores.objetivo_kcal" class="error">{{ errores.objetivo_kcal[0] }}</p>
             </section>
 
-            <p v-if="errores.general" class="error" role="alert">{{ errores.general[0] }}</p>
             <p v-if="guardado" class="guardado" role="status">Cambios guardados</p>
 
             <button class="guardar" :disabled="enviando">Guardar cambios</button>
         </form>
 
-        <button type="button" class="salir" @click="salir">Cerrar sesión</button>
+        <p v-if="errores.general" class="error" role="alert">{{ errores.general[0] }}</p>
+
+        <EnTuMovil />
+
+        <button type="button" class="salir" :disabled="saliendo" @click="salir">Cerrar sesión</button>
         <BorrarCuenta />
+
+        <Aviso ref="avisoSalir" titulo="Hay cambios sin enviar">
+            <p>Lo último que has apuntado todavía no ha llegado al servidor. Si cierras sesión ahora, se pierde.</p>
+            <button type="button" class="boton" @click="avisoSalir.cerrar()">Me espero</button>
+            <button type="button" class="boton secundario" @click="cerrarSesion">Cerrar sesión y perderlo</button>
+        </Aviso>
     </div>
 </template>
 

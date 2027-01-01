@@ -1,4 +1,4 @@
-# De dónde salen los cálculos de Pique
+# De dónde salen los cálculos de TuPiqueFit
 
 Aquí está el origen de cada fórmula y cada número que usa la app. Separa lo que tiene una
 fuente detrás de lo que es una decisión nuestra, para no confundir una cosa con otra.
@@ -19,6 +19,7 @@ Las webs se consultaron el 30 y el 31 de diciembre de 2026.
 | Zonas del hexágono, racha y duración | Decisiones nuestras | `app/Services/Fuerza.php`, `app/Services/Constancia.php`, `rutina.js` |
 | Comparación y ranking con amigos | Decisiones nuestras | `app/Services/Fuerza.php`, `FuerzaZonas.vue`, `AmigoController` |
 | Minijuego de latas | Decisiones nuestras | `app/Services/Minijuego.php`, `app/Models/PartidaLatas.php`, `resources/js/minijuego/` |
+| Entrenar sin conexión, avisos y actualizaciones | Decisiones nuestras, con los límites que ponen los navegadores | `public/sw.js`, `cola.js`, `copia.js`, `inicio.js` |
 | Tarjetas y logros de constancia | Decisiones nuestras | `app/Services/Tarjetas.php`, `app/Services/Constancia.php`, `resources/js/tarjetas/` |
 | Kcal, macros, vitaminas y minerales de los 277 alimentos comunes | Tablas del Departamento de Agricultura de Estados Unidos (USDA) | `database/catalogo/alimentos.php` |
 | Productos de supermercado | Open Food Facts | `app/Services/OpenFoodFacts.php`, `app/Console/Commands/CargarProductos.php` |
@@ -70,7 +71,7 @@ marcas que apuntan sus usuarios (el press inclinado, por ejemplo, con más de do
 - **Entre 80 kg** cuando la web da la tabla por peso corporal.
 - **Entre 82 kg** cuando solo da la media general. Esos 82 kg son una deducción nuestra: en press banca la media general es 127 kg, que cae entre los 124 kg de quien pesa 80 y los 130 de quien pesa 85.
 
-| Zona | Ejercicio en Pique | En Strength Level | Cálculo | Referencia |
+| Zona | Ejercicio en la app | En Strength Level | Cálculo | Referencia |
 |---|---|---|---|---|
 | Pecho | Press banca | [Bench Press](https://strengthlevel.com/strength-standards/male/kg) | 124 ÷ 80 = 1,55 | **1,55** |
 | Pecho | Press inclinado con barra | [Incline Bench Press](https://strengthlevel.com/strength-standards/incline-bench-press/kg) | 114 ÷ 82 = 1,39 | **1,40** |
@@ -108,7 +109,7 @@ marcas que apuntan sus usuarios (el press inclinado, por ejemplo, con más de do
 
 **Qué hay que saber al leerlo.**
 
-- **La escala es la misma para todos.** Las tablas elegidas son las de hombres y Pique no pregunta el sexo. Es una decisión de Carlos: el peso es el peso, y así cualquiera se puede picar con cualquiera.
+- **La escala es la misma para todos.** Las tablas elegidas son las de hombres y la app no pregunta el sexo. Es una decisión de Carlos: el peso es el peso, y así cualquiera se puede picar con cualquiera.
 - Son marcas que apuntan los propios usuarios de la web, no un estudio con pruebas controladas.
 - La web actualiza las tablas, así que los números pueden variar un poco con el tiempo.
 - En los ejercicios con mancuernas, el peso es el de **cada** mancuerna.
@@ -136,7 +137,7 @@ Con pesos pequeños la subida pasa del 10 % (de 8 a 9 kg es un 13 %), porque no 
 
 ## 4. Alimentos y kcal
 
-Pique **solo suma**: no recomienda cuánto comer, ni qué, ni reparte los macros. El objetivo de kcal lo
+TuPiqueFit **solo suma**: no recomienda cuánto comer, ni qué, ni reparte los macros. El objetivo de kcal lo
 decide cada uno en su perfil.
 
 ```
@@ -179,7 +180,7 @@ productos de España.
 **Qué piden a cambio** [9]:
 
 - Decir de dónde salen los datos: por eso aparece su nombre y el enlace debajo de los productos.
-- Que cada app se identifique: mandamos `Pique/1.0` y la dirección del repositorio.
+- Que cada app se identifique: mandamos `TuPiqueFit/1.0` y la dirección del repositorio.
 - No pasar de 10 búsquedas por minuto ni buscar mientras se escribe. Con el botón, cada persona puede hacer 8 por minuto y la app se para en 9 entre todas. Las repetidas se guardan 24 horas.
 - La licencia de los datos es la ODbL [12]: los productos que hay en nuestra tabla la conservan. Si alguien los pide, hay que dárselos o decirle cómo obtenerlos, y para eso basta con el comando, que está en el repositorio.
 
@@ -255,8 +256,10 @@ Todo son **decisiones nuestras**:
 - *El sonido* imita un **triángulo** y no es un archivo: lo genera el navegador con la Web Audio API. Un triángulo es una barra de metal doblada, y una barra suelta no vibra a una sola frecuencia, sino a varias a la vez: 1, 2,756 y 5,404 veces la primera [16]. Usamos esas proporciones redondeadas (1, 2,76 y 5,4). Son las de una barra recta, así que es una aproximación.
 - *La nota, el volumen y lo que tarda en apagarse* son decisión nuestra: do de 1.046,5 Hz. Carlos eligió este sonido, el «Suave», entre tres.
 - *Cuántos toques.* Uno en cada cambio del HIIT, tres al terminarlo y uno al acabar el descanso, si la campana de Entreno está marcada.
-- *Las notificaciones no van en el móvil* todavía: casi todos los navegadores de móvil dan error si las manda una página normal, y piden un *service worker* [15]. Llegarán con la PWA.
-- *Con el móvil bloqueado no hay aviso*, porque el navegador duerme la página. Mientras hay una cuenta atrás que tiene que avisar, la app pide que la pantalla no se apague.
+- *Las notificaciones* las manda el *service worker* (`public/sw.js`), porque casi todos los navegadores de móvil dan error si las manda una página normal [15].
+- *En Android*, si acaba el descanso y estás en otra app, llega una notificación. La cuenta la lleva el *service worker* y no la página, porque Chrome congela las páginas un minuto después de salir de ellas [17]. Tiene un tope de **5 minutos**: es lo que Chrome deja trabajar seguido a un *service worker* [18]. Lo hemos medido con la página congelada: con descansos de 20 segundos, 1:40 y 4:30 llega a su hora; con uno de 5:40 no llega.
+- *En iPhone no se puede.* Al salir de la app, el sistema la para a los pocos segundos, también su *service worker*. Una web no puede dejar programada una notificación: haría falta un servidor que la mandara justo a tiempo, y el nuestro es gratis y se duerme. Al volver, la barra dice cuánto hace que acabó.
+- *Con la app en pantalla* suena la campana, como siempre. Mientras hay una cuenta atrás que tiene que avisar, la app pide que la pantalla no se apague.
 
 ## 6. Decisiones nuestras, sin fuente
 
@@ -313,12 +316,31 @@ Quien espere el minuto y mande una puntuación creíble, se la salta. Evitarlo d
 
 **Dibujos y sonidos.** Las latas, las explosiones y el fondo se dibujan con código, no hay imágenes. El fondo imita la Vía Láctea, pero
 no es un mapa: las estrellas están puestas al azar. Los sonidos también los genera el navegador; las explosiones imitan un efecto de
-cámara lenta y Carlos eligió ese estilo entre tres. La lata es de la marca Pique, inventada.
+cámara lenta y Carlos eligió ese estilo entre tres. La lata es de la marca TPFit, inventada.
 
 **Rendimiento.** Lo que más cuesta es el brillo, así que cada lata se dibuja una vez y se guarda como imagen. Si el móvil no llega a unas 50
 imágenes por segundo, el juego baja la resolución de lo que se mueve hasta que llega.
 
-## 8. Otros recursos
+## 8. Sin conexión
+
+### Con fuente
+
+- **Por qué los cambios se mandan con `PUT` y `DELETE`.** Son métodos *idempotentes*: mandarlos dos veces deja lo mismo que mandarlos una, y por eso se pueden repetir cuando no se sabe si llegaron. `POST` no lo es [19].
+- **El identificador de cada serie** lo crea el móvil y es un UUID, un número de 128 bits casi todo al azar. No hace falta preguntar al servidor cuál toca, y en la práctica no se repiten.
+
+### Decisiones nuestras
+
+- **Qué funciona sin conexión.** Ver la rutina y el entreno, apuntar y borrar series, marcar ejercicios, cambiar la rutina, la ruleta, el crono, la técnica de los ejercicios y el minijuego sin guardar. Kcal, Pique y las tarjetas necesitan conexión.
+- **Rutina cambiada en dos móviles.** Gana el cambio más reciente, según la hora a la que se hizo y no a la que llegó. Es por día: cambiar el lunes en uno y el martes en otro no choca. La hora la pone cada móvil; si va adelantado, el servidor usa la suya, para que un reloj mal puesto no gane siempre.
+- **Series apuntadas en dos móviles.** No choca nada: se suman, porque cada una lleva su identificador.
+- **30 días.** Lo pendiente se acepta hasta 30 días después. Tiene un precio: quien sepa usar la consola del navegador puede inventarse entrenos de esos días y ganar tarjetas de constancia. Sin conexión, el servidor tiene que fiarse de la fecha que dice el móvil.
+- **2,5 segundos.** Al abrir la app, si el servidor no contesta en ese tiempo, se entra con la copia del móvil y lo nuevo se pone al llegar. Sirve también cuando el servidor gratis está dormido.
+- **Cada 15 segundos** se vuelve a probar, mientras falte conexión o quede algo por enviar. Al volver a la app después de 5 minutos se piden otra vez los datos.
+- **La racha sin conexión es aproximada.** El móvil suma los entrenos, pero no sabe si te has saltado un día de la rutina. Se corrige al conectar.
+- **Actualizaciones.** La versión nueva se baja en segundo plano y se pone al cambiar de pantalla, salvo que haya un cronómetro en marcha.
+- **Qué se guarda en el móvil.** Tu perfil, tu rutina, tu entreno y lo pendiente. Al cerrar sesión se borra.
+
+## 9. Otros recursos
 
 - **Tipografías**: [Barlow Condensed](https://fonts.bunny.net/family/barlow-condensed) e Inter, con licencia libre OFL 1.1, descargadas de Bunny Fonts.
 - **Render**: [render.yaml](https://render.com/docs/blueprint-spec), [plan gratis](https://render.com/docs/faq) e [IP real del visitante](https://render.com/articles/host-pocketbase-on-render), que se usa para limitar los intentos de login.
@@ -342,3 +364,6 @@ imágenes por segundo, el juego baja la resolución de lo que se mueve hasta que
 14. Sødal, L. K., Kristiansen, E., Larsen, S. y van den Tillaar, R. (2023). *Effects of Drop Sets on Skeletal Muscle Hypertrophy: A Systematic Review and Meta-analysis*. Sports Medicine - Open, 9(1). [Artículo](https://pmc.ncbi.nlm.nih.gov/articles/PMC10390395/)
 15. MDN. [Notification() constructor](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification).
 16. BenZvi, S. (2016). *PHY 103: Physics of Music. Bars and Bells*. University of Rochester. [PDF](https://www.pas.rochester.edu/~sybenzvi/courses/phy103/2016f/phy103_bars_and_bells.pdf)
+17. Chromium (2025). *Web-Facing Change PSA: Faster background freezing on Android*. El tiempo pasa de 5 minutos a 1, desde Chrome 139. [Anuncio](https://groups.google.com/a/chromium.org/g/blink-dev/c/NXZ_aTNzR2w)
+18. Chrome for Developers. *Longer extension service worker lifetimes*. Habla de las extensiones, pero explica los dos límites: 30 segundos sin hacer nada y 5 minutos con una misma tarea. [Artículo](https://developer.chrome.com/blog/longer-esw-lifetimes)
+19. MDN. *Idempotent*. [Glosario](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)

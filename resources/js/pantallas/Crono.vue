@@ -165,7 +165,7 @@ async function elegirAviso(aviso) {
                 </div>
             </div>
             <p v-if="problema" class="ayuda" role="alert">{{ problema }}</p>
-            <p class="ayuda">Deja Pique abierta y en pantalla: con el móvil bloqueado no puede avisarte.</p>
+            <p class="ayuda">Deja la app abierta y en pantalla para oír los cambios. Con el móvil bloqueado o en otra app pueden no sonar.</p>
         </template>
 
         <div class="mandos">

@@ -6,10 +6,15 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['nombre', 'activa'])]
+#[Fillable(['nombre', 'activa', 'cambios'])]
 class Rutina extends Model
 {
     public $timestamps = false;
+
+    protected function casts(): array
+    {
+        return ['cambios' => 'array'];
+    }
 
     public function dias(): HasMany
     {

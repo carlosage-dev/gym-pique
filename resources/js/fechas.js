@@ -28,6 +28,11 @@ export function diaDeLaSemana(fecha) {
     return aDate(fecha).getDay() || 7;
 }
 
+// Del "2026-12-30" al "2026-12-31" va 1. Se redondea porque el día del cambio de hora no dura 24 horas
+export function diasEntre(desde, hasta) {
+    return Math.round((aDate(hasta) - aDate(desde)) / 86400000);
+}
+
 // 90 -> "1:30"
 export function duracion(segundos) {
     return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;

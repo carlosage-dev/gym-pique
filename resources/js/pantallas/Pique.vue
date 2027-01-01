@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { amigos, cargarAmigos } from '../amigos';
-import { api } from '../api';
 import { buscarEjercicio, cargarCatalogo } from '../catalogo';
 import AnadirAmigo from '../componentes/AnadirAmigo.vue';
 import Carga from '../componentes/Carga.vue';
@@ -12,6 +11,7 @@ import GraficaLinea from '../componentes/GraficaLinea.vue';
 import Llama from '../componentes/Llama.vue';
 import Ranking from '../componentes/Ranking.vue';
 import Solicitudes from '../componentes/Solicitudes.vue';
+import { traer } from '../cola';
 import { usarDatos } from '../datos';
 import { cargarEntreno, kilos, rachaActual } from '../entreno';
 
@@ -22,7 +22,7 @@ const elegido = ref(null);
 
 // No se guarda para la próxima vez: después de entrenar, los datos cambian
 async function cargarProgreso() {
-    progreso.value = await api('GET', '/progreso');
+    progreso.value = await traer('/progreso');
 
     // Se respeta el que ya estaba elegido; si no, el de /pique?ejercicio=7, que viene
     // de la ficha; y si no, el primero, que es el que más días ha hecho

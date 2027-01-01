@@ -1,7 +1,7 @@
 import { reactive, watch } from 'vue';
-import { api } from './api';
 import { buscarEjercicio } from './catalogo';
-import { diaDeLaSemana, fechaDeHoy } from './fechas';
+import { aplicarPendientes, cambiar, registrar, traer } from './cola';
+import { diaDeLaSemana, diasEntre, fechaDeHoy } from './fechas';
 import { empezar, nuevaCuenta, parar } from './reloj';
 import { OBJETIVO_INICIAL, diaDe, estaEnDia } from './rutina';
 import { sesion } from './sesion';
@@ -9,11 +9,16 @@ import { sesion } from './sesion';
 // Nombre con el que se guardan los ajustes en el navegador
 const CLAVE_AJUSTES = 'pique-ajustes';
 
+// Si pasa este tiempo sin apuntar nada, el entreno de ayer ya no está en curso (como en EntrenoDelDia.php)
+const EN_CURSO = 3 * 60 * 60 * 1000;
+
 function estadoInicial() {
     return {
         // El día del entreno: si pasa de medianoche, sigue siendo el día en que empezó
         fecha: null,
         terminado: false,
+        // Hora de la última serie
+        fin: null,
         // Entrenos seguidos hasta ayer
         racha: 0,
         series: [],
@@ -33,8 +38,9 @@ function estadoInicial() {
         quitados: [],
         // El combo de la ruleta: sus ejercicios, en orden, y cuáles no estaban ya en la lista de hoy
         combo: { ejercicios: [], nuevos: [] },
-        // La cuenta atrás del descanso y qué descanso es
-        descanso: { titulo: '', ...nuevaCuenta() },
+        // La cuenta atrás del descanso y qué descanso es.
+        // acabado: a qué hora terminó, si fue mientras estaba en otra app
+        descanso: { titulo: '', acabado: null, ...nuevaCuenta() },
     };
 }
 
@@ -76,6 +82,40 @@ export function vaciarEntreno() {
     Object.assign(entreno, estadoInicial());
 }
 
+/*
+ * Los cambios del entreno. En pantalla se hacen aquí; de mandarlos a Laravel se encarga cola.js.
+ * El id de cada serie lo crea el móvil: con él, Laravel reconoce una que ya tenía y no la duplica.
+ */
+const CAMBIOS = {
+    series: {
+        metodo: 'PUT',
+        ruta: '/series',
+        aplicar({ hora, ejercicio_id, series }) {
+            const nuevas = series.filter(({ id }) => !entreno.series.some((serie) => serie.id === id));
+
+            entreno.series.push(...nuevas.map((serie) => ({ ...serie, ejercicio_id })));
+            entreno.terminado = false;
+            entreno.fin = hora;
+        },
+    },
+    borrar: {
+        metodo: 'DELETE',
+        ruta: '/series',
+        aplicar({ ids }) {
+            entreno.series = entreno.series.filter((serie) => !ids.includes(serie.id));
+        },
+    },
+    terminado: {
+        metodo: 'PUT',
+        ruta: '/entreno',
+        aplicar({ terminado }) {
+            entreno.terminado = terminado;
+        },
+    },
+};
+
+registrar(CAMBIOS);
+
 export async function cargarEntreno() {
     const hoy = fechaDeHoy();
 
@@ -83,21 +123,61 @@ export async function cargarEntreno() {
         return;
     }
 
-    ponerEntreno(await api('GET', `/entreno?fecha=${hoy}`));
+    try {
+        ponerEntreno(await traer(`/entreno?fecha=${hoy}`));
+    } catch (error) {
+        // Sin conexión, el día nuevo se prepara con lo que hay en el móvil
+        if (!error.sinConexion || entreno.fecha === null) {
+            throw error;
+        }
+
+        ponerEntreno(paraHoy(entreno));
+    }
 }
 
 // Laravel decide: devuelve el de hoy o, si sigue en curso, el que empezó ayer
-export function ponerEntreno(datos) {
+export function ponerEntreno({ fecha, terminado, fin, racha, series, anteriores }) {
     // Si ha cambiado de día, se olvida lo del anterior (ejercicio abierto, ajustes...)
-    if (entreno.fecha !== null && datos.fecha !== entreno.fecha) {
+    if (entreno.fecha !== null && fecha !== entreno.fecha) {
         vaciarEntreno();
     }
 
     if (entreno.fecha === null) {
-        Object.assign(entreno, cambiosGuardados(datos.fecha));
+        Object.assign(entreno, cambiosGuardados(fecha));
     }
 
-    Object.assign(entreno, datos);
+    Object.assign(entreno, { fecha, terminado, fin, racha, series, anteriores });
+
+    // Lo que Laravel aún no sabe
+    aplicarPendientes(CAMBIOS, (datos) => datos.fecha === fecha);
+}
+
+// Lo mismo que hace EntrenoDelDia.php, para cuando no hay conexión: el de hoy, el de ayer si sigue
+// en curso o uno vacío. La racha es aproximada hasta que conteste Laravel, que mira si se ha saltado algún día
+export function paraHoy(guardado) {
+    const hoy = fechaDeHoy();
+    const { fecha, terminado, fin, racha, series, anteriores } = guardado;
+    const enCurso = series.length && !terminado && diasEntre(fecha, hoy) === 1 && Date.now() - new Date(fin) < EN_CURSO;
+
+    if (fecha === hoy || enCurso) {
+        return guardado;
+    }
+
+    // Lo de aquel día pasa a ser "la última vez"
+    const ultimas = { ...anteriores };
+
+    for (const { ejercicio_id } of series) {
+        ultimas[ejercicio_id] = series.filter((serie) => serie.ejercicio_id === ejercicio_id);
+    }
+
+    return {
+        fecha: hoy,
+        terminado: false,
+        fin: null,
+        racha: racha + (series.length ? 1 : 0),
+        series: [],
+        anteriores: ultimas,
+    };
 }
 
 // ajustar(7, { series_objetivo: 2 }): cambia el ejercicio 7 en este entreno, no en la rutina
@@ -105,28 +185,43 @@ export function ajustar(ejercicioId, cambios) {
     entreno.ajustes[ejercicioId] = { ...entreno.ajustes[ejercicioId], ...cambios };
 }
 
-export async function terminarEntreno() {
-    await api('POST', '/entreno/terminar', { fecha: entreno.fecha });
+function marcarTerminado(terminado) {
+    cambiar('terminado', { fecha: entreno.fecha, terminado });
+}
 
-    entreno.terminado = true;
+export function terminarEntreno() {
+    marcarTerminado(true);
     pararDescanso();
 }
 
-export async function guardarSerie(datos) {
-    const serie = await api('POST', '/series', { fecha: entreno.fecha, ...datos });
+// Laravel lo comprueba igual, pero sin conexión tardaría en decirlo
+function comprobar({ peso_kg, repeticiones }) {
+    const pesoBien = typeof peso_kg === 'number' && peso_kg >= 0 && peso_kg <= 999;
+    const repeticionesBien = Number.isInteger(repeticiones) && repeticiones >= 1 && repeticiones <= 999;
 
-    entreno.series.push(serie);
-    entreno.terminado = false;
+    if (!pesoBien || !repeticionesBien) {
+        const mensaje = pesoBien
+            ? 'Las repeticiones van de 1 a 999, sin decimales.'
+            : 'El peso va de 0 a 999 kg. Si no llevas, pon 0.';
+
+        throw Object.assign(new Error(mensaje), { errores: { series: [mensaje] } });
+    }
+
+    // Como mucho, dos decimales
+    return { peso_kg: Math.round(peso_kg * 100) / 100, repeticiones };
 }
 
-export async function borrarSerie(id) {
-    await api('DELETE', `/series/${id}`);
+// Las apunta y devuelve sus id
+export function guardarSeries(ejercicioId, series) {
+    const nuevas = series.map((serie) => ({ id: crypto.randomUUID(), ...comprobar(serie) }));
 
-    const { ejercicio_id } = entreno.series.find((serie) => serie.id === id);
-    const marcadas = entreno.ajustes[ejercicio_id]?.marcadas ?? [];
+    cambiar('series', { fecha: entreno.fecha, ejercicio_id: ejercicioId, series: nuevas });
 
-    entreno.series = entreno.series.filter((serie) => serie.id !== id);
-    ajustar(ejercicio_id, { marcadas: marcadas.filter((marcada) => marcada !== id) });
+    return nuevas.map(({ id }) => id);
+}
+
+export function borrarSeries(ids) {
+    cambiar('borrar', { fecha: entreno.fecha, ids });
 }
 
 // Las series que faltan para completar el ejercicio, con el peso y las repeticiones previstos.
@@ -145,34 +240,31 @@ export function seriesQueFaltan(plan, escrito = null) {
     return faltan;
 }
 
-export async function marcarHecho(plan, series) {
-    const guardadas = await api('POST', '/series/varias', {
-        fecha: entreno.fecha,
-        ejercicio_id: plan.ejercicio_id,
-        series,
-    });
-
-    entreno.series.push(...guardadas);
-    entreno.terminado = false;
-    // Se apunta cuáles ha puesto el círculo, para poder deshacerlo sin tocar las demás
-    ajustar(plan.ejercicio_id, {
-        marcadas: [...(plan.marcadas ?? []), ...guardadas.map((serie) => serie.id)],
-    });
+// Las que ha puesto el círculo y siguen ahí. Así se puede deshacer sin tocar las demás
+export function marcadasDe(plan) {
+    return entreno.series.filter(({ id }) => plan.marcadas?.includes(id)).map(({ id }) => id);
 }
 
-export async function desmarcarHecho(plan) {
-    await api('DELETE', '/series/varias', { ids: plan.marcadas });
+export function marcarHecho(plan, series) {
+    const nuevas = guardarSeries(plan.ejercicio_id, series);
 
-    entreno.series = entreno.series.filter((serie) => !plan.marcadas.includes(serie.id));
-    entreno.terminado = false;
-    ajustar(plan.ejercicio_id, { marcadas: [] });
+    ajustar(plan.ejercicio_id, { marcadas: [...marcadasDe(plan), ...nuevas] });
+}
+
+export function desmarcarHecho(plan) {
+    borrarSeries(marcadasDe(plan));
+
+    // Le vuelve a faltar un ejercicio, así que ya no está terminado
+    if (entreno.terminado) {
+        marcarTerminado(false);
+    }
 }
 
 export function empezarDescanso(titulo, segundos) {
+    pararDescanso();
+
     // Se puede poner a cero, para quien no quiere cuenta atrás
     if (segundos <= 0) {
-        pararDescanso();
-
         return;
     }
 
@@ -181,6 +273,7 @@ export function empezarDescanso(titulo, segundos) {
 }
 
 export function pararDescanso() {
+    entreno.descanso.acabado = null;
     parar(entreno.descanso);
 }
 

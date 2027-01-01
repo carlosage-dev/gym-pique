@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EntrenoDelDia
 {
-    // Si pasa este tiempo sin apuntar nada, el entreno de ayer ya no está en curso
+    // Si pasa este tiempo sin apuntar nada, el entreno de ayer ya no está en curso.
+    // Vue tiene la misma cifra en entreno.js, para cuando no hay conexión
     private const HORAS_EN_CURSO = 3;
 
     /**
@@ -29,6 +30,8 @@ class EntrenoDelDia
         return [
             'fecha' => $fecha,
             'terminado' => $entreno?->terminado ?? false,
+            // Con la hora de la última serie, el móvil sabe sin conexión si el entreno de ayer sigue en curso
+            'fin' => $entreno?->fin,
             'racha' => $usuario->racha($fecha),
             'series' => $entreno?->series ?? [],
             'anteriores' => $this->anteriores($usuario, $fecha)->groupBy('ejercicio_id'),
