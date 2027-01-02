@@ -200,6 +200,11 @@ h1 {
     color: var(--acento);
 }
 
+html {
+    /* Quita el gesto del navegador de recargar al deslizar hacia abajo: pararía el descanso y el crono */
+    overscroll-behavior-y: contain;
+}
+
 body {
     background: #0b0b0c;
 }

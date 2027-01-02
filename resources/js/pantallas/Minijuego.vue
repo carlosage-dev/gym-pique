@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { api, mensajeDe } from '../api';
+import { abrirAudio, soltarAudio } from '../audio';
 import { conexion } from '../conexion';
 import Carga from '../componentes/Carga.vue';
 import Marcador from '../componentes/Marcador.vue';
@@ -102,6 +103,13 @@ async function pedirPartida() {
         return { id: null, divina: null };
     }
 }
+
+// El audio del móvil, abierto solo mientras se juega
+watch([fase, () => ajustes.silencio], () => {
+    const suena = ['cuenta', 'jugando'].includes(fase.value) && !ajustes.silencio;
+
+    suena ? abrirAudio('minijuego') : soltarAudio('minijuego');
+});
 
 // --- Lo que avisa el juego ---
 
@@ -261,6 +269,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
     turno++;
+    soltarAudio('minijuego');
     juego.limpiar();
     observador.disconnect();
     clearTimeout(borrarMensaje);
@@ -338,7 +347,7 @@ onUnmounted(() => {
                         </section>
 
                         <p v-if="!conexion.hay" class="fuera" role="status">
-                            Sin conexión puedes jugar, pero no se guarda nada: ni récord, ni ranking, ni lata divina.
+                            Sin conexión con el servidor puedes jugar, pero no se guarda nada: ni récord, ni ranking, ni lata divina.
                         </p>
                         <p v-if="error" class="error centro" role="alert">{{ error }}</p>
                         <button type="button" class="boton" @click="jugar">Jugar</button>

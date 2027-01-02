@@ -24,6 +24,18 @@ services:
       interval: 5s
       retries: 10
 
+  # Manda los avisos del descanso cuando les toca. Lee el código al arrancar:
+  # si cambias algo de PHP o del .env, docker compose restart avisos
+  avisos:
+    build: .
+    command: php artisan queue:work database --sleep=1
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   adminer:
     image: adminer
     ports:

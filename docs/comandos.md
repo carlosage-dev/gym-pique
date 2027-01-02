@@ -642,3 +642,47 @@ Recarga para verla. Se borra desde la app.
 ### Empezar de cero en un navegador
 
 F12 → **Application** → **Storage** → **Clear site data**. Borra la app guardada, la copia y lo pendiente. Lo que ya está en la base de datos no se toca.
+
+## 12. Aviso del descanso desde el servidor
+
+Cuando sales de la app con un descanso en marcha, el servidor apunta un trabajo en la tabla `jobs` con la hora a la que toca. El contenedor
+`avisos` mira esa tabla cada segundo y lo manda. En Render va dentro del mismo contenedor que la web.
+
+### Poner la clave
+
+Hace falta una en cada sitio. El comando escribe una línea que empieza por `PUSH_CLAVE=`:
+
+```powershell
+docker compose exec app php artisan push:clave
+```
+
+- *En local:* pega la línea entera en tu `.env` y después `docker compose up -d --force-recreate avisos`.
+- *En la web:* ejecuta el comando otra vez para tener una distinta. En Render, **Environment** → **Add Environment Variable**: en **Key**, `PUSH_CLAVE`; en **Value**, lo que va detrás del primer `=`.
+
+Es secreta: no la subas al repo. Si la cambias, cada móvil se vuelve a apuntar solo al abrir la app. Sin clave todo funciona igual, pero
+solo avisa el propio móvil.
+
+### Ver si funciona
+
+Abre la app, mira el código de la página (Ctrl+U) y busca `clave-push`. Si no sale, la clave falta o está mal copiada.
+
+```powershell
+docker compose logs -f avisos
+```
+
+Al salir de la app con un descanso en marcha y pasar el tiempo, tiene que salir `App\Jobs\AvisarDescanso ... DONE`. Si Google o Apple no lo
+aceptan, el motivo queda en el registro:
+
+```powershell
+docker compose exec app tail -n 20 storage/logs/laravel.log
+```
+
+Con la app compilada y abierta por `https` o `localhost`, como en el [apartado 11](#11-sin-conexión-y-en-el-móvil).
+
+### Ver los que están esperando
+
+```sql
+SELECT id, to_timestamp(available_at) AS a_las, attempts FROM jobs ORDER BY available_at;
+```
+
+Si vuelves a la app antes, el trabajo sigue en la lista pero no hace nada cuando le toca: se reconoce por un código que ya no está.

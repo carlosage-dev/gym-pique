@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue';
 import { activarNotificaciones, permiso } from '../avisos';
 import { preferencias } from '../crono';
-import { esApple, pwa } from '../pwa';
+import { puedeAvisar, pwa } from '../pwa';
 
 const problema = ref('');
 
-// Se pregunta una sola vez. En iPhone no, porque allí no puede avisar
+// Se pregunta una sola vez
 const preguntar = computed(
-    () => pwa.registro && !esApple && permiso.value === 'default' && preferencias.alarmaDescanso && !preferencias.sinNotificaciones,
+    () => pwa.registro && puedeAvisar && permiso.value === 'default' && preferencias.alarmaDescanso && !preferencias.sinNotificaciones,
 );
 
 async function activar() {

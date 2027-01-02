@@ -20,6 +20,12 @@ watch(
     { immediate: true },
 );
 
+const MOTIVOS = {
+    red: 'Sin conexión',
+    dormido: 'El servidor se está despertando, tarda un minuto',
+    caido: 'El servidor no contesta',
+};
+
 const texto = computed(() => {
     const cuantos = pendientes.value.length;
     const cambios = cuantos === 1 ? '1 cambio' : `${cuantos} cambios`;
@@ -28,8 +34,10 @@ const texto = computed(() => {
         return 'Un cambio no se ha podido guardar. Revisa lo último que has tocado.';
     }
 
-    if (!conexion.hay) {
-        return cuantos ? `Sin conexión · ${cambios} por enviar` : 'Sin conexión';
+    if (!conexion.hay || conexion.tarda) {
+        const motivo = MOTIVOS[conexion.hay ? 'dormido' : conexion.motivo];
+
+        return cuantos ? `${motivo} · ${cambios} por enviar` : motivo;
     }
 
     return tardando.value ? `Enviando ${cambios}…` : '';

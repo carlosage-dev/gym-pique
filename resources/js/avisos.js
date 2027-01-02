@@ -1,5 +1,6 @@
 import { ref } from 'vue';
-import { pwa } from './pwa';
+import { abrirAudio, soltarAudio } from './audio';
+import { puedeAvisar, pwa, suscribir } from './pwa';
 
 /*
  * Los avisos del cronómetro y de los descansos: sonido, vibración y notificación.
@@ -27,29 +28,18 @@ const SEPARACION = 0.34;
 // Lo que vibra según los toques, a la vez que suenan: [vibra, para, vibra...], en milisegundos
 const VIBRACIONES = { 1: [200], 3: [200, 140, 200, 140, 400] };
 
-let audio = null;
-
-// Los navegadores no dejan sonar nada hasta que se toca la página: se prepara con cada toque.
-// Se repite porque el móvil puede volver a cortarlo al bloquearse
-export async function prepararSonido() {
-    audio ??= new AudioContext();
-
-    if (audio.state !== 'running') {
-        await audio.resume().catch(() => {});
-    }
-}
-
-// El audio, si ya puede sonar. Lo comparte el minijuego, que tiene sus propios sonidos
-export function audioListo() {
-    return audio?.state === 'running' ? audio : null;
-}
-
 // sonar(3): tres toques de triángulo
-export function sonar(toques) {
+export async function sonar(toques) {
+    // Cada vez es un uso distinto del audio, por si empieza otra antes de que acabe esta
+    const uso = Symbol('campana');
+
     navigator.vibrate?.(VIBRACIONES[toques]);
 
-    // Con el audio cortado, las notas se quedarían en cola y sonarían más tarde, sin venir a cuento
-    if (audio?.state !== 'running') {
+    const audio = await abrirAudio(uso);
+
+    if (!audio) {
+        soltarAudio(uso);
+
         return;
     }
 
@@ -76,6 +66,9 @@ export function sonar(toques) {
             oscilador.stop(inicio + duracion);
         }
     }
+
+    // Lo que tarda en apagarse el último toque, con un poco de margen
+    setTimeout(() => soltarAudio(uso), ((toques - 1) * SEPARACION + PARCIALES[0][2] + 0.2) * 1000);
 }
 
 // --- Notificaciones ---
@@ -83,9 +76,31 @@ export function sonar(toques) {
 // Lo que ha contestado al pedirle permiso: 'default' (aún nada), 'granted' o 'denied'
 export const permiso = ref(window.Notification?.permission ?? 'denied');
 
+// El servidor no admite más (AvisoController). El descanso más largo son 10 minutos
+const MAXIMO_SERVIDOR = 15 * 60;
+
+// Si el servidor tiene un aviso encargado, y la última petición, para que no se adelanten unas a otras
+let enServidor = false;
+let peticion = Promise.resolve();
+
+function pedir(metodo, datos) {
+    const envio = {
+        method: metodo,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ endpoint: pwa.suscripcion.endpoint, ...datos }),
+        // Que acabe de enviarse aunque el móvil pare la app en este momento
+        keepalive: true,
+    };
+
+    // No usa api(): si falla no hay nada que decir, queda el aviso del propio móvil
+    peticion = peticion.then(() => fetch('/api/aviso', envio)).catch(() => {});
+}
+
 /*
- * Le encarga a public/sw.js una notificación para esa hora. No la manda la página porque en el móvil no la dejan
- * y porque Chrome la congela un minuto después de cambiar de app; al service worker, no.
+ * Encarga una notificación para esa hora a dos a la vez: a public/sw.js, que no necesita conexión, y al servidor,
+ * que avisa aunque el móvil haya parado la app. Si llegan las dos, la segunda no suena.
+ *
+ * La página no puede: en el móvil no la dejan, y Chrome la congela un minuto después de cambiar de app.
  * Si ya había otra encargada, la sustituye. Devuelve false si no se puede.
  */
 export function notificar(hora, titulo, texto) {
@@ -97,17 +112,29 @@ export function notificar(hora, titulo, texto) {
 
     trabajador.postMessage({ tipo: 'avisar', hora, titulo, texto });
 
+    const segundos = Math.ceil((hora - Date.now()) / 1000);
+
+    if (pwa.suscripcion && segundos > 0 && segundos <= MAXIMO_SERVIDOR) {
+        enServidor = true;
+        pedir('PUT', { segundos });
+    }
+
     return true;
 }
 
 // Quita la que esté encargada y las que se vean
 export function callarNotificaciones() {
     pwa.registro?.active?.postMessage({ tipo: 'callar' });
+
+    if (enServidor) {
+        enServidor = false;
+        pedir('DELETE');
+    }
 }
 
 // Pide permiso y manda una de prueba. Devuelve el motivo por el que no se puede, o '' si todo va bien
 export async function activarNotificaciones() {
-    if (!window.Notification || !pwa.registro) {
+    if (!puedeAvisar || !pwa.registro) {
         return 'Este navegador no puede recibir notificaciones. Te avisará la alarma.';
     }
 
@@ -117,8 +144,9 @@ export async function activarNotificaciones() {
         return 'No has dado permiso para las notificaciones. Se cambia en los ajustes de la página, en el navegador.';
     }
 
-    // La primera vez, el service worker puede estar todavía instalándose
     await navigator.serviceWorker.ready;
+    // Si falla, quedan los avisos del propio móvil
+    await suscribir().catch(() => {});
     notificar(Date.now(), 'TuPiqueFit', 'Así te avisaré cuando acabe el tiempo.');
 
     return '';

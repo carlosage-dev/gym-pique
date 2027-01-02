@@ -8,6 +8,10 @@
     {{-- Con esto se puede instalar: nombre, icono y colores --}}
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0b0b0c">
+    {{-- Con esta clave el navegador se apunta para recibir avisos. Es la parte que se puede enseñar --}}
+    @if ($clave = app(App\Services\Push::class)->clavePublica())
+        <meta name="clave-push" content="{{ $clave }}">
+    @endif
     {{-- El iPhone usa sus propias etiquetas --}}
     <link rel="apple-touch-icon" href="/iconos/icono-apple.png">
     <meta name="apple-mobile-web-app-title" content="TPFit">

@@ -44,4 +44,12 @@ return [
         'app' => 'TuPiqueFit/1.0 (https://github.com/carlosage-dev/gym-pique)',
     ],
 
+    // Avisos en el móvil con la app cerrada. Sin clave no se mandan, y lo demás funciona igual
+    'push' => [
+        // Se crea con: php artisan push:clave
+        'clave' => env('PUSH_CLAVE'),
+        // A quién escribir si damos problemas. Tiene que ser una web o un email de verdad
+        'contacto' => 'https://github.com/carlosage-dev/gym-pique',
+    ],
+
 ];

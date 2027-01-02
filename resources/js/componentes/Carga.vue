@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { conexion } from '../conexion';
 
 const props = defineProps({
@@ -25,6 +25,18 @@ async function cargar() {
 
 cargar();
 
+const texto = computed(() => {
+    if (fallo.value === 'otro') {
+        return 'No se han podido cargar los datos.';
+    }
+
+    return {
+        red: 'Esto necesita conexión. En cuanto vuelva, se cargará solo.',
+        dormido: 'El servidor se está despertando, tarda un minuto. Se cargará solo.',
+        caido: 'El servidor no contesta. En cuanto vuelva, se cargará solo.',
+    }[conexion.motivo];
+});
+
 // En cuanto vuelve la conexión, se carga sola
 watch(
     () => conexion.hay,
@@ -36,9 +48,7 @@ watch(
     <slot v-if="lista" />
 
     <div v-else-if="fallo" class="tarjeta">
-        <p class="ayuda">
-            {{ fallo === 'conexion' ? 'Esto necesita conexión. En cuanto vuelva, se cargará solo.' : 'No se han podido cargar los datos.' }}
-        </p>
+        <p class="ayuda">{{ texto }}</p>
         <button type="button" @click="cargar">Reintentar</button>
     </div>
 

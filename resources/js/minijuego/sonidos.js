@@ -4,7 +4,7 @@
  * Cada sonido se fabrica una sola vez y se guarda grabado en memoria. Durante la partida solo se
  * reproduce la grabación: así puede tener eco y muchas capas sin dar tirones.
  */
-import { audioListo } from '../avisos';
+import { abrirAudio, audioListo, soltarAudio } from '../audio';
 
 // Muestras por segundo: las de un CD
 const MUESTRAS = 44100;
@@ -308,7 +308,8 @@ export function sonar(nombre) {
         return;
     }
 
-    if (!salida) {
+    // El audio es otro cada vez que se abre, y la salida va con él
+    if (salida?.context !== audio) {
         // El compresor evita que varias explosiones juntas saturen
         salida = audio.createDynamicsCompressor();
         salida.threshold.value = -6;
@@ -332,8 +333,14 @@ export function sonar(nombre) {
         if (sonando.length > 3) {
             sonando.shift().gain.setTargetAtTime(0, audio.currentTime, 0.08);
         }
-        fuente.onended = () => (sonando = sonando.filter((otra) => otra !== g));
     }
+
+    // Aunque acabe la partida, la última explosión suena entera
+    abrirAudio(fuente);
+    fuente.onended = () => {
+        sonando = sonando.filter((otra) => otra !== g);
+        soltarAudio(fuente);
+    };
 
     fuente.start();
 }

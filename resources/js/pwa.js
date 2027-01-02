@@ -9,6 +9,8 @@ import { shallowReactive } from 'vue';
 export const pwa = shallowReactive({
     // null si el navegador no lo admite, o con Vite en marcha
     registro: null,
+    // Dónde se le mandan avisos a este móvil desde el servidor. null si no ha dado permiso o no se puede
+    suscripcion: null,
     // Hay otra versión guardada, y esta página todavía es la anterior
     nueva: false,
     // El permiso de Chrome para enseñar su aviso de instalar. En iPhone no existe
@@ -19,6 +21,12 @@ export const pwa = shallowReactive({
 // Los iPad dicen que son un Mac, pero un Mac no tiene pantalla táctil
 export const esApple =
     /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+
+// La pone Laravel en la página (app.blade.php)
+const clavePush = document.querySelector('meta[name="clave-push"]')?.content;
+
+// En iPhone, las notificaciones solo existen con la app instalada, desde iOS 16.4, y solo si las manda el servidor
+export const puedeAvisar = Boolean(window.Notification) && (!esApple || Boolean(clavePush));
 
 window.addEventListener('beforeinstallprompt', (evento) => {
     // Chrome enseñaría su propio aviso: se guarda para cuando se pulse el botón
@@ -47,6 +55,29 @@ export function buscarVersion() {
     }
 }
 
+// Le pide al navegador una dirección para mandar avisos a este móvil. Si ya la tenía, devuelve la misma
+export async function suscribir() {
+    if (!clavePush || !pwa.registro?.pushManager || window.Notification?.permission !== 'granted') {
+        return;
+    }
+
+    // La primera vez, el service worker puede estar todavía instalándose
+    const { pushManager } = await navigator.serviceWorker.ready;
+    const opciones = { userVisibleOnly: true, applicationServerKey: clavePush };
+
+    try {
+        pwa.suscripcion = await pushManager.subscribe(opciones);
+    } catch (error) {
+        // Se apuntó con otra clave, de cuando el servidor tenía una distinta
+        if (error.name !== 'InvalidStateError') {
+            throw error;
+        }
+
+        await (await pushManager.getSubscription())?.unsubscribe();
+        pwa.suscripcion = await pushManager.subscribe(opciones);
+    }
+}
+
 export async function prepararPwa() {
     if (!('serviceWorker' in navigator)) {
         return;
@@ -71,6 +102,9 @@ export async function prepararPwa() {
     // Si ha recargado la página a mitad de un descanso, el aviso que hubiera encargado ya no vale
     pwa.registro.active?.postMessage({ tipo: 'callar' });
     buscarVersion();
+
+    // Sin conexión no puede apuntarse: se intentará al abrir la app otra vez
+    suscribir().catch(() => {});
 
     // La app puede pasar días abierta en segundo plano
     document.addEventListener('visibilitychange', () => {

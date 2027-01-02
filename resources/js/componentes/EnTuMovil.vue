@@ -1,17 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { activarNotificaciones, permiso } from '../avisos';
-import { esApple, instalar, pwa } from '../pwa';
+import { esApple, instalar, puedeAvisar, pwa } from '../pwa';
 
 const problema = ref('');
 
 const estadoAvisos = computed(() => {
-    if (esApple) {
-        return 'En iPhone no se puede: al salir de la app, el sistema la para. Al volver verás si el descanso ha acabado.';
+    if (esApple && !puedeAvisar) {
+        return 'En iPhone, instala la app y actívalos desde ella. Hace falta iOS 16.4 o más nuevo.';
     }
 
     return {
-        granted: 'Activados. La campana de Entreno los quita y los pone.',
+        granted: 'Activados, no hace falta pulsar «Guardar cambios». La campana de Entreno los quita y los pone.',
         denied: 'Bloqueados. Se cambia en los ajustes de la página, en el navegador.',
         default: 'Una notificación cuando acaba el descanso y estás en otra app.',
     }[permiso.value];
@@ -61,7 +61,7 @@ async function activar() {
                 <p class="titulo">Avisos del descanso</p>
                 <p class="ayuda">{{ estadoAvisos }}</p>
             </div>
-            <button v-if="!esApple && permiso === 'default'" type="button" @click="activar">Activar</button>
+            <button v-if="puedeAvisar && permiso === 'default'" type="button" @click="activar">Activar</button>
         </div>
         <p v-if="problema" class="ayuda" role="status">{{ problema }}</p>
     </section>

@@ -1,4 +1,5 @@
 import { computed, reactive, watch } from 'vue';
+import { abrirAudio, soltarAudio } from './audio';
 import { callarNotificaciones, notificar, sonar } from './avisos';
 import { entreno } from './entreno';
 import { empezar, nuevaCuenta, parar, reloj } from './reloj';
@@ -125,15 +126,14 @@ function llegaTarde(fin) {
     return !document.hidden && reloj.ahora - fin > 3000;
 }
 
-// 'descanso' o 'hiit': lo que se le ha encargado al service worker al salir de la app. null = nada
+// 'descanso' o 'hiit': de qué se ha encargado una notificación al salir de la app. null = de nada
 let encargado = null;
 
 function avisarDelHiit(hora) {
     return notificar(hora, '¡HIIT terminado!', `${preferencias.rondas} rondas completadas`);
 }
 
-// Al cambiar de app, Chrome congela la página un minuto después: el aviso queda en manos del service worker.
-// En iPhone se congela todo a los pocos segundos y no hay forma de avisar
+// Al cambiar de app, el móvil acaba parando la página: el aviso queda en manos del service worker y del servidor
 function encargarAviso() {
     const { fin, titulo } = entreno.descanso;
 
@@ -216,6 +216,12 @@ watch(enMarcha, (corre) => {
     clearInterval(intervalo);
     intervalo = corre ? setInterval(avanzar, 200) : null;
 });
+
+// En el HIIT suena cada pocos segundos: se deja abierto todo el rato, para no andar cambiando el volumen de la música
+watch(
+    () => crono.hiit.cuenta.fin !== null,
+    (corre) => (corre ? abrirAudio('hiit') : soltarAudio('hiit')),
+);
 
 let bloqueo = null;
 let pidiendo = false;

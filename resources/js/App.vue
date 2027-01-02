@@ -2,7 +2,6 @@
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { amigos, cargarAmigos, vaciarAmigos } from './amigos';
-import { prepararSonido } from './avisos';
 import NuevoLogro from './componentes/NuevoLogro.vue';
 import SinConexion from './componentes/SinConexion.vue';
 import { vaciarCrono } from './crono';
@@ -48,9 +47,6 @@ watch(
 );
 
 onMounted(() => {
-    // Hasta que no se toca la página, el navegador no deja que suene nada
-    document.addEventListener('click', prepararSonido);
-
     // Al volver a la app (o desbloquear el móvil), lo que no trae inicio.js.
     // Si no hay conexión no pasa nada: se quedan los datos que había
     document.addEventListener('visibilitychange', () => {

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AlimentoController;
 use App\Http\Controllers\AmigoController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\ComidaController;
 use App\Http\Controllers\EntrenoController;
@@ -36,6 +37,13 @@ Route::prefix('api')->group(function () {
         Route::put('/entreno', [EntrenoController::class, 'cambiar']);
         Route::put('/series', [EntrenoController::class, 'guardarSeries']);
         Route::delete('/series', [EntrenoController::class, 'borrarSeries']);
+
+        // El aviso del descanso cuando está en otra app
+        Route::middleware('throttle:60,1,avisos')->group(function () {
+            Route::put('/aviso', [AvisoController::class, 'programar']);
+            Route::delete('/aviso', [AvisoController::class, 'cancelar']);
+        });
+
         Route::get('/progreso', [ProgresoController::class, 'mostrar']);
         Route::get('/ejercicios/{ejercicio}/progreso', [ProgresoController::class, 'ejercicio'])->whereNumber('ejercicio');
         Route::get('/ejercicios/{ejercicio}/ranking', [ProgresoController::class, 'ranking'])->whereNumber('ejercicio');

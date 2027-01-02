@@ -5,6 +5,7 @@
  *   1. Guarda la app en el móvil y la sirve desde ahí: abre al momento, también sin conexión.
  *   2. Mira si hay una versión nueva y la guarda para la próxima vez.
  *   3. Avisa cuando acaba el descanso, si estás en otra app.
+ *      La cuenta la llevan dos a la vez, él y el servidor, porque el móvil puede pararlo.
  *
  * Los datos (/api) no pasan por aquí: de ellos se encargan copia.js y cola.js.
  */
@@ -93,6 +94,33 @@ self.addEventListener('fetch', (evento) => {
 
 // --- 3: avisar ---
 
+// Aparte del de la app, para que no se borre al actualizarla
+const ALMACEN_AVISO = 'tpfit-aviso';
+
+const ETIQUETA = 'tpfit';
+
+async function mostrar({ titulo, texto }) {
+    // Puede que ya la haya puesto el otro: entonces se cambia por esta sin volver a sonar
+    const habia = (await self.registration.getNotifications({ tag: ETIQUETA })).length > 0;
+
+    await self.registration.showNotification(titulo, {
+        body: texto,
+        icon: '/iconos/icono-192.png',
+        // El dibujo pequeño de la barra de estado de Android: solo se usa su silueta
+        badge: '/iconos/aviso.png',
+        vibrate: [200, 140, 200],
+        // Con el mismo tag, cada una sustituye a la anterior en vez de acumularse
+        tag: ETIQUETA,
+        renotify: !habia,
+    });
+}
+
+async function appEnPantalla() {
+    const ventanas = await self.clients.matchAll({ type: 'window' });
+
+    return ventanas.some(({ visibilityState }) => visibilityState === 'visible');
+}
+
 let temporizador = null;
 let acabar = null;
 
@@ -101,28 +129,42 @@ function callar() {
     acabar?.();
 }
 
-// Mientras la promesa no se cumpla, el navegador no apaga el service worker. Chrome da 5 minutos como mucho
+// El aviso del servidor llega vacío: el texto se deja apuntado aquí
+async function apuntar(aviso) {
+    const almacen = await caches.open(ALMACEN_AVISO);
+
+    await almacen.put('/aviso', new Response(JSON.stringify(aviso)));
+}
+
+// La cuenta del propio móvil: no necesita conexión, pero el sistema puede pararla. Mientras la promesa
+// no se cumpla, el navegador no apaga el service worker. Chrome da 5 minutos como mucho
 function avisar({ hora, titulo, texto }) {
     callar();
 
-    return new Promise((cumplir) => {
+    const cuenta = new Promise((cumplir) => {
         acabar = cumplir;
-
-        temporizador = setTimeout(async () => {
-            await self.registration.showNotification(titulo, {
-                body: texto,
-                icon: '/iconos/icono-192.png',
-                // El dibujo pequeño de la barra de estado de Android: solo se usa su silueta
-                badge: '/iconos/aviso.png',
-                vibrate: [200, 140, 200],
-                // Con el mismo tag, cada una sustituye a la anterior en vez de acumularse
-                tag: 'tpfit',
-                renotify: true,
-            });
-            cumplir();
-        }, hora - Date.now());
+        // Cumple con true. Si antes se llama a callar(), cumple sin nada
+        temporizador = setTimeout(cumplir, hora - Date.now(), true);
     });
+
+    const aviso = cuenta.then(async (haAcabado) => {
+        // Si el móvil la ha tenido parada y sigue justo al volver a la app, ya no hace falta
+        const tarde = Date.now() - hora > 3000 && (await appEnPantalla());
+
+        if (haAcabado && !tarde) {
+            await mostrar({ titulo, texto });
+        }
+    });
+
+    return Promise.all([apuntar({ titulo, texto }), aviso]);
 }
+
+// El aviso del servidor. Llega aunque la app esté parada o cerrada
+self.addEventListener('push', (evento) => {
+    const textos = caches.match('/aviso').then((apuntado) => apuntado?.json());
+
+    evento.waitUntil(textos.then((apuntados) => mostrar(apuntados ?? { titulo: '¡Descanso terminado!', texto: 'A por la siguiente serie.' })));
+});
 
 // Al volver a la app, las que haya ya no hacen falta
 async function quitarNotificaciones() {

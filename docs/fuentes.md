@@ -256,9 +256,14 @@ Todo son **decisiones nuestras**:
 - *El sonido* imita un **triángulo** y no es un archivo: lo genera el navegador con la Web Audio API. Un triángulo es una barra de metal doblada, y una barra suelta no vibra a una sola frecuencia, sino a varias a la vez: 1, 2,756 y 5,404 veces la primera [16]. Usamos esas proporciones redondeadas (1, 2,76 y 5,4). Son las de una barra recta, así que es una aproximación.
 - *La nota, el volumen y lo que tarda en apagarse* son decisión nuestra: do de 1.046,5 Hz. Carlos eligió este sonido, el «Suave», entre tres.
 - *Cuántos toques.* Uno en cada cambio del HIIT, tres al terminarlo y uno al acabar el descanso, si la campana de Entreno está marcada.
-- *Las notificaciones* las manda el *service worker* (`public/sw.js`), porque casi todos los navegadores de móvil dan error si las manda una página normal [15].
-- *En Android*, si acaba el descanso y estás en otra app, llega una notificación. La cuenta la lleva el *service worker* y no la página, porque Chrome congela las páginas un minuto después de salir de ellas [17]. Tiene un tope de **5 minutos**: es lo que Chrome deja trabajar seguido a un *service worker* [18]. Lo hemos medido con la página congelada: con descansos de 20 segundos, 1:40 y 4:30 llega a su hora; con uno de 5:40 no llega.
-- *En iPhone no se puede.* Al salir de la app, el sistema la para a los pocos segundos, también su *service worker*. Una web no puede dejar programada una notificación: haría falta un servidor que la mandara justo a tiempo, y el nuestro es gratis y se duerme. Al volver, la barra dice cuánto hace que acabó.
+- *Con otra app abierta* llega una notificación. La encargan dos a la vez y, si llegan las dos, solo suena la primera:
+  - *El propio móvil*, con el *service worker* (`public/sw.js`), porque casi todos los navegadores de móvil dan error si la manda una página normal [15]. No necesita conexión, pero el sistema puede pararlo: Chrome congela las páginas un minuto después de salir de ellas [17] y a un *service worker* lo deja trabajar 5 minutos seguidos como mucho [18]. En el Huawei de Carlos, los descansos cortos llegaban y los largos no.
+  - *El servidor* (`app/Services/Push.php`), con el protocolo Web Push. Al salir de la app, el móvil le dice cuántos segundos quedan; cuando pasan, el servidor le pide a Google, Apple o Mozilla que lo despierte. Necesita conexión al salir y al acabar, y puede llegar con uno o dos segundos de diferencia.
+- *En iPhone* solo vale el del servidor, y hace falta iOS 16.4 o más nuevo y tener la app instalada [20].
+- *Qué se manda a Google o a Apple.* Nada: el mensaje va vacío, que el protocolo lo permite [21]. El texto lo pone el móvil.
+- *Urgencia alta y un minuto de vida.* Con urgencia normal, Android puede retrasar los avisos para ahorrar batería [22]. Si en un minuto no se puede entregar, se tira, porque ya no sirve.
+- *Tope de 15 minutos.* El descanso más largo son 10. Render apaga el servidor gratis tras 15 minutos sin uso [23].
+- *El audio se abre solo cuando suena algo.* Antes se quedaba abierto desde el primer toque, y en el Huawei de Carlos la música de otra app subía de volumen mientras tanto. Por qué lo hace el móvil no lo sabemos. En el HIIT y en el minijuego sí se queda abierto, porque suena cada pocos segundos.
 - *Con la app en pantalla* suena la campana, como siempre. Mientras hay una cuenta atrás que tiene que avisar, la app pide que la pantalla no se apague.
 
 ## 6. Decisiones nuestras, sin fuente
@@ -335,7 +340,9 @@ imágenes por segundo, el juego baja la resolución de lo que se mueve hasta que
 - **Series apuntadas en dos móviles.** No choca nada: se suman, porque cada una lleva su identificador.
 - **30 días.** Lo pendiente se acepta hasta 30 días después. Tiene un precio: quien sepa usar la consola del navegador puede inventarse entrenos de esos días y ganar tarjetas de constancia. Sin conexión, el servidor tiene que fiarse de la fecha que dice el móvil.
 - **2,5 segundos.** Al abrir la app, si el servidor no contesta en ese tiempo, se entra con la copia del móvil y lo nuevo se pone al llegar. Sirve también cuando el servidor gratis está dormido.
+- **Sin el gesto de recargar.** Al deslizar hacia abajo, el navegador recargaba la página y se perdían el descanso y el crono en marcha.
 - **Cada 15 segundos** se vuelve a probar, mientras falte conexión o quede algo por enviar. Al volver a la app después de 5 minutos se piden otra vez los datos.
+- **«El servidor se está despertando».** Sale si contesta algo que no es la app o tarda más de 5 segundos, y no había contestado en los últimos 14 minutos: Render lo apaga a los 15 sin uso y tarda cerca de un minuto en volver [23]. Si pasan dos minutos, pone que no contesta.
 - **La racha sin conexión es aproximada.** El móvil suma los entrenos, pero no sabe si te has saltado un día de la rutina. Se corrige al conectar.
 - **Actualizaciones.** La versión nueva se baja en segundo plano y se pone al cambiar de pantalla, salvo que haya un cronómetro en marcha.
 - **Qué se guarda en el móvil.** Tu perfil, tu rutina, tu entreno y lo pendiente. Al cerrar sesión se borra.
@@ -367,3 +374,7 @@ imágenes por segundo, el juego baja la resolución de lo que se mueve hasta que
 17. Chromium (2025). *Web-Facing Change PSA: Faster background freezing on Android*. El tiempo pasa de 5 minutos a 1, desde Chrome 139. [Anuncio](https://groups.google.com/a/chromium.org/g/blink-dev/c/NXZ_aTNzR2w)
 18. Chrome for Developers. *Longer extension service worker lifetimes*. Habla de las extensiones, pero explica los dos límites: 30 segundos sin hacer nada y 5 minutos con una misma tarea. [Artículo](https://developer.chrome.com/blog/longer-esw-lifetimes)
 19. MDN. *Idempotent*. [Glosario](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)
+20. WebKit (2023). *Web Push for Web Apps on iOS and iPadOS*. [Artículo](https://webkit.org/?p=13878)
+21. Apple. *Sending web push notifications in web apps and browsers*. Explica las cabeceras, los errores y que el mensaje puede ir vacío. [Documentación](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)
+22. Google. *Set and manage Android message priority*. [Documentación](https://firebase.google.com/docs/cloud-messaging/android/message-priority)
+23. Render. *Do Render apps sleep or have cold starts?* [Artículo](https://render.com/articles/do-render-apps-sleep-or-have-cold-starts)

@@ -1,13 +1,12 @@
 <script setup>
-import { prepararSonido, sonar } from '../avisos';
+import { sonar } from '../avisos';
 import { preferencias } from '../crono';
 
-async function alternar() {
+function alternar() {
     preferencias.alarmaDescanso = !preferencias.alarmaDescanso;
 
     // Al marcarla da el mismo toque que al acabar el descanso, para saber cómo suena
     if (preferencias.alarmaDescanso) {
-        await prepararSonido();
         sonar(1);
     }
 }

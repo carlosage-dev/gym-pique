@@ -22,4 +22,15 @@ php artisan optimize
 # Apache trabaja con el usuario www-data, que necesita escribir aquí
 chown -R www-data:www-data storage bootstrap/cache
 
+# El que manda los avisos del descanso cuando les toca. En Render gratis no se puede tener aparte,
+# así que va en segundo plano, al lado de Apache. El bucle lo vuelve a arrancar si se para
+if [ -n "$PUSH_CLAVE" ]; then
+    (
+        while true; do
+            su -s /bin/sh www-data -c '/usr/local/bin/php artisan queue:work database --sleep=1 --max-time=3600 --quiet' || true
+            sleep 5
+        done
+    ) &
+fi
+
 exec apache2-foreground
